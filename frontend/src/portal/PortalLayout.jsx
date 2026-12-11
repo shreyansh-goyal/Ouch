@@ -6,7 +6,7 @@ export default function PortalLayout() {
   const navigate = useNavigate();
   const loggedIn = Boolean(getPortalToken());
   return (
-    <div className="portal">
+    <div className="portal-site">
       <header className="pnav">
         <Link to="/portal" className="brand"><span className="logo">N</span> Nimbus Datacenter</Link>
         <span className="muted">Dedicated racks in Pune · billed by the GB</span>

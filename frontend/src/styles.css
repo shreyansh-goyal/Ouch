@@ -126,7 +126,7 @@ button.option.chosen { border-color: var(--ok); background: var(--ok-soft); box-
 .clause.low { background: #fee2e2; color: #b91c1c; }
 
 /* ---------- Portal (Nimbus Cloud) ---------- */
-.portal { min-height: 100vh; background: #fff; }
+.portal-site { min-height: 100vh; background: #fff; }
 .pnav { display: flex; align-items: center; gap: 18px; padding: 16px 40px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.85); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 5; }
 .pnav .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text); font-size: 1.05rem; text-decoration: none; }
 .pnav .spacer { flex: 1; }

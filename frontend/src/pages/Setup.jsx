@@ -36,7 +36,7 @@ export default function Setup() {
       <div className="page-head">
         <div>
           <h2>Customers</h2>
-          <p className="muted">Enterprise clients come in through the <Link to="/agent">Contract agent</Link> with their own SLA; portal clients sign up and buy racks themselves and get the standard SLA.</p>
+          <p className="muted">Enterprise clients come in through the <Link to="/agent">Contract agent</Link> with their own SLA; portal clients sign up and buy racks themselves (no SLA credits).</p>
         </div>
       </div>
       {error && <p className="error">{error}</p>}
@@ -53,7 +53,7 @@ export default function Setup() {
                     <td><b>{c.name}</b><br /><span className="muted">{c.ref} · {c.email}</span></td>
                     <td><span className={`badge ${c.kind === "portal" ? "portal" : "contract"}`}>{c.kind === "portal" ? "Portal" : "Enterprise"}</span>{c.status === "pending_payment" && <span className="badge warn" style={{ marginLeft: 6 }}>awaiting payment</span>}</td>
                     <td>{c.racks || 1}</td>
-                    <td>{k ? <>{k.plan === "standard" ? "Standard" : "Custom"}{k.promisedUptime != null && <span className="muted"> · {k.promisedUptime}%</span>}</> : <span className="muted">no contract</span>}</td>
+                    <td>{k ? <>{k.plan === "standard" ? "Standard" : "Custom"}{k.promisedUptime != null && <span className="muted"> · {k.promisedUptime}%</span>}</> : <span className="muted">{c.kind === "portal" ? "No SLA · uptime target only" : "no contract yet"}</span>}</td>
                     <td className="muted">{k ? rule(k) : "—"}{k?.capPercent != null && ` · cap ${k.capPercent}%`}</td>
                     <td className="muted">{k ? (k.chargesBasis === "base_and_usage" ? "base + bandwidth" : "base fee") : "—"}</td>
                     <td className="muted">{c.stripeCustomerId || "not linked"}</td>
