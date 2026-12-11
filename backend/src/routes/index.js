@@ -1,0 +1,17 @@
+const router = require("express").Router();
+const { requireAuth } = require("../middleware/auth");
+const { authLimiter } = require("../middleware/rateLimit");
+
+// Public
+router.use("/auth", authLimiter, require("./auth.routes"));
+// Simulator events (protected by the simulator key, not a login)
+router.use("/events", require("./event.routes"));
+
+// Everything below needs a valid token and is scoped to that merchant
+router.use(requireAuth);
+router.use("/customers", require("./customer.routes"));
+router.get("/incidents", require("../controllers/incident.controller").list);
+router.use("/contracts", require("./contract.routes"));
+router.use("/", require("./credit.routes"));
+
+module.exports = router;
