@@ -89,7 +89,7 @@ function Servers() {
 // Reset demo: reruns the seed (fresh Stripe customers and test clocks, Northwind and Kestrel contracts saved)
 function ResetDemo() {
   const [job, setJob] = useState(null);
-  useEffect(() => poll(() => api("GET", "/demo/reset").then(setJob).catch(() => {}), 3000), []);
+  useEffect(() => poll(() => api("GET", "/demo/reset").then(setJob).catch(() => {}), 2000), []);
   async function reset() {
     if (!window.confirm("Reset the demo? This deletes all contracts, incidents and credits in Ouch and creates fresh Stripe test customers. It takes about a minute.")) return;
     try {
@@ -102,6 +102,11 @@ function ResetDemo() {
   return (
     <span className="row">
       <button className="link" onClick={reset} disabled={running}>{running ? "Resetting demo…" : "Reset demo"}</button>
+      {running && (
+        <span className="muted">
+          {Math.round((Date.now() - new Date(job.startedAt)) / 1000)}s · {(job.log || []).filter((l) => !l.startsWith(" ")).slice(-1)[0] || "Starting"} (takes about 1.5 min)
+        </span>
+      )}
       {job?.state === "failed" && <span className="error" title={(job.log || []).join("\n")}>Reset failed: {(job.log || []).slice(-1)[0]}</span>}
       {job?.state === "done" && job.finishedAt && Date.now() - new Date(job.finishedAt) < 60000 && <span className="muted">Demo reset.</span>}
     </span>
