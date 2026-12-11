@@ -112,6 +112,25 @@ async function createCreditNote({ invoice, amountCents, outcome, description, id
   }
 }
 
+// The approved SLA credit as a NEGATIVE pending invoice item: Stripe adds it to the customer's
+// next invoice automatically (next to the base fee and the month's bandwidth).
+async function createCreditItem({ stripeCustomerId, currency, amountCents, description, metadata, idempotencyKey }) {
+  try {
+    return await getStripe().invoiceItems.create(
+      {
+        customer: stripeCustomerId,
+        currency,
+        amount: -Math.abs(amountCents),
+        description,
+        metadata: { ...metadata, ouch_sla_credit: "true" },
+      },
+      { idempotencyKey } // a retried approval returns the same item instead of a second one
+    );
+  } catch (err) {
+    throw stripeError(err);
+  }
+}
+
 // A customer's live subscriptions and paid/open invoices in one currency (read-only, plain data)
 async function listBilling(stripeCustomerId, currency) {
   const stripe = getStripe();
@@ -211,4 +230,4 @@ async function findStripeCustomers(ref) {
   }
 }
 
-module.exports = { resolveCustomer, findInvoice, createCreditNote, findStripeCustomers, listBilling, chargesForMonth };
+module.exports = { resolveCustomer, findInvoice, createCreditNote, createCreditItem, findStripeCustomers, listBilling, chargesForMonth };

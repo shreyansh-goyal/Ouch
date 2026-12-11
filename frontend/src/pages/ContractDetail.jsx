@@ -17,6 +17,19 @@ function exclusionText(ex) {
   return parts.join("; ");
 }
 
+// Where an approved credit is in Stripe: waiting for the next invoice, on an invoice, or paid
+function StripeLine({ s }) {
+  const state = s.paidAt ? "paid" : s.appliedAt ? "on invoice" : "waiting for next invoice";
+  return (
+    <>
+      <b className={s.paidAt ? "ok" : ""}>{state}</b>
+      {s.invoiceNumber && <> · {s.invoiceNumber}</>}
+      {s.hostedInvoiceUrl && <> · <a href={s.hostedInvoiceUrl} target="_blank" rel="noreferrer">View Stripe invoice</a></>}
+      <div className="muted">{s.invoiceItemId}</div>
+    </>
+  );
+}
+
 export default function ContractDetail() {
   const { id, month } = useParams();
   const [c, setC] = useState(null);
@@ -38,7 +51,7 @@ export default function ContractDetail() {
   async function approve() {
     const what = c.outcome === "refund" ? "refund" : "credit";
     const extra = c.creditedCents > 0 ? ` (${money(c.amountCents, c.currency)} owed minus ${money(c.creditedCents, c.currency)} already credited)` : "";
-    if (!window.confirm(`Approve a ${what} of ${money(c.remainingCents, c.currency)}${extra} for ${c.customer?.name} (${month})?\nThis creates a credit note in Stripe and cannot be undone.`)) return;
+    if (!window.confirm(`Approve a ${what} of ${money(c.remainingCents, c.currency)}${extra} for ${c.customer?.name} (${month})?\nThis adds a negative "SLA credit" line to their next Stripe invoice.`)) return;
     setBusy(true);
     setError("");
     try {
@@ -158,7 +171,7 @@ export default function ContractDetail() {
             </p>
           )}
           <table>
-            <thead><tr><th>#</th><th>Approved</th><th>Uptime</th><th>Owed then</th><th>Credited</th><th>Stripe credit note</th></tr></thead>
+            <thead><tr><th>#</th><th>Approved</th><th>Uptime</th><th>Owed then</th><th>Credited</th><th>Approved by</th><th>In Stripe</th></tr></thead>
             <tbody>
               {approvals.map((a) => (
                 <tr key={a.sequence}>
@@ -167,8 +180,11 @@ export default function ContractDetail() {
                   <td>{a.uptimePercent}% <span className="muted">({a.discountPercent}%)</span></td>
                   <td>{money(a.owedTotalCents, c.currency)}</td>
                   <td><b>{money(a.amountCents, c.currency)}</b></td>
+                  <td>{a.approvedBy?.name || a.approvedBy?.email || <span className="muted">—</span>}</td>
                   <td>
-                    {a.stripe?.creditNoteId ? (
+                    {a.stripe?.invoiceItemId ? (
+                      <StripeLine s={a.stripe} />
+                    ) : a.stripe?.creditNoteId ? (
                       <>
                         <b>{a.stripe.creditNoteNumber}</b> <span className="muted">({a.stripe.creditNoteId})</span>
                         <div className="muted">{modeLabel[a.stripe.mode] || a.stripe.mode}</div>
@@ -186,7 +202,7 @@ export default function ContractDetail() {
       {(pending || why) && (
         <div className="row">
           <button onClick={approve} disabled={!canApprove || busy}>
-            {busy ? "Creating credit note in Stripe…" : `Approve ${approvals.length ? "additional " : ""}${c.outcome === "refund" ? "refund" : "credit"}${c.remainingCents > 0 ? ` of ${money(c.remainingCents, c.currency)}` : ""}`}
+            {busy ? "Adding the credit to the next invoice…" : `Approve ${approvals.length ? "additional " : ""}${c.outcome === "refund" ? "refund" : "credit"}${c.remainingCents > 0 ? ` of ${money(c.remainingCents, c.currency)}` : ""}`}
           </button>
           {why && <span className="muted">{why}</span>}
           {!c.periodComplete && c.allowEarlyApproval && canApprove && <span className="muted">Demo mode: approving before the month ends.</span>}

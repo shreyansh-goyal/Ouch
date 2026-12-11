@@ -83,6 +83,7 @@ async function creditFor(contract, month) {
       owedTotalCents: a.owedTotalCents ?? a.calculation?.amountCents ?? 0,
       uptimePercent: a.calculation?.uptimePercent,
       discountPercent: a.calculation?.discountPercent,
+      approvedBy: a.approvedBy || null,
       stripe: a.stripe || null,
     })),
   };

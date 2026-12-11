@@ -41,7 +41,7 @@ async function checkBilling({ ref, currency, feeCents }) {
     warnings.push(`The contract fee is ${money(feeCents)}, but Stripe bills this customer ${[...new Set(amounts)].map(money).join(", ")}. Check which one is right.`);
   }
   if (!invoices.some((i) => i.status === "paid")) {
-    warnings.push("There is no paid invoice yet, so a credit note can't be created until one is paid.");
+    warnings.push("There is no paid invoice yet for this customer in Stripe.");
   }
   result.warning = warnings.length ? warnings.join(" ") : null;
   return result;

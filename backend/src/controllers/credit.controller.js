@@ -1,4 +1,4 @@
-const { Contract, Credit, Customer } = require("../models");
+const { Contract, Credit, Customer, Merchant } = require("../models");
 const { computeCredit, creditFor, approvalsFor } = require("../services/sla.service");
 const stripeSvc = require("../services/stripe.service");
 const { monthRange } = require("../utils/month");
@@ -43,9 +43,10 @@ exports.getOne = async (req, res) => {
 };
 
 // POST /api/contracts/:id/credits/:month/approve  (the Approve button)
-// Credits what is owed now minus what earlier approvals already credited, as a new Stripe credit note,
-// then saves a snapshot. So if more downtime moves the customer into a bigger tier after an approval,
-// approving again pays only the difference (e.g. 25% owed - 10% already credited = 15%).
+// Credits what is owed now minus what earlier approvals already credited, as a negative pending
+// invoice item in Stripe: it appears as an "SLA credit" line on the client's next invoice.
+// So if more downtime moves the client into a bigger tier after an approval, approving again
+// adds only the difference (e.g. 25% owed - 10% already credited = 15%).
 exports.approve = async (req, res) => {
   const month = requireMonth(req.params.month);
   const contract = await ownedContract(req);
@@ -57,40 +58,43 @@ exports.approve = async (req, res) => {
   const prior = await approvalsFor(contract._id, month);
   const alreadyCredited = prior.reduce((s, a) => s + Credit.creditedCents(a), 0);
   const dueCents = calc.amountCents - alreadyCredited;
-  const fmt = (c) => `${(c / 100).toFixed(2)} ${contract.currency.toUpperCase()}`;
+  const cur = contract.currency.toUpperCase();
+  const fmt = (c) => `${(c / 100).toFixed(2)} ${cur}`;
   if (prior.length > 0 && dueCents <= 0) {
     throw new ApiError(409, `Already credited in full: ${fmt(calc.amountCents)} owed, ${fmt(alreadyCredited)} credited`);
   }
   // Nothing owed yet and the month isn't over: there is nothing to approve
   if (prior.length === 0 && calc.amountCents === 0 && !calc.periodComplete) throw new ApiError(400, "Nothing is owed so far this month");
 
+  const approver = await Merchant.findById(req.merchantId, "name email").lean();
+  const approvedBy = { merchantId: req.merchantId, name: approver?.name, email: approver?.email };
   const sequence = prior.length + 1;
   let stripe = null;
   if (dueCents > 0) {
     const customer = await Customer.findById(contract.customerId._id);
     const sc = await stripeSvc.resolveCustomer(customer);
-    const invoice = await stripeSvc.findInvoice(sc.id, contract.currency, dueCents);
-    const what = calc.ruleType === "per_hour" ? `${calc.fullHours} full hours down` : `uptime ${calc.uptimePercent}%`;
-    const basis = calc.charges.basis === "base_and_usage" ? "base + usage" : "base fee";
-    const base = `SLA ${calc.outcome} ${month}: ${what} (${calc.discountPercent}% of ${basis})`;
-    const description =
-      sequence === 1 ? base : `${base}, additional: ${fmt(calc.amountCents)} owed minus ${fmt(alreadyCredited)} already credited`;
-    const { note, mode } = await stripeSvc.createCreditNote({
-      invoice,
+    const monthName = new Date(`${month}-01T00:00:00Z`).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+    const what = calc.ruleType === "per_hour" ? `${calc.fullHours} full hours down` : `${calc.uptimePercent}% uptime`;
+    const base = `SLA credit, ${monthName}, ${what}`;
+    const description = sequence === 1 ? base : `${base} (additional: ${fmt(calc.amountCents)} owed minus ${fmt(alreadyCredited)} already credited)`;
+    const item = await stripeSvc.createCreditItem({
+      stripeCustomerId: sc.id,
+      currency: contract.currency,
       amountCents: dueCents,
-      outcome: calc.outcome,
       description,
-      idempotencyKey: `ouch-${contract._id}-${month}-${sequence}-${dueCents}`,
+      idempotencyKey: `ouch-item-${contract._id}-${month}-${sequence}-${dueCents}`,
       metadata: {
         ouch_contract: String(contract._id),
+        ouch_ref: customer.ref || "",
         ouch_month: month,
         ouch_uptime: String(calc.uptimePercent),
         ouch_approval: String(sequence),
         ouch_owed_total: String(calc.amountCents),
         ouch_already_credited: String(alreadyCredited),
+        ouch_approved_by: approver?.email || String(req.merchantId),
       },
     });
-    stripe = { customerId: sc.id, invoiceId: invoice.id, creditNoteId: note.id, creditNoteNumber: note.number, mode };
+    stripe = { customerId: sc.id, invoiceItemId: item.id, mode: "invoice_item", invoiceStatus: "pending" };
   }
 
   try {
@@ -104,6 +108,7 @@ exports.approve = async (req, res) => {
       alreadyCreditedCents: alreadyCredited,
       calculation: calc,
       approvedAt: new Date(),
+      approvedBy,
       ...(stripe ? { stripe } : {}),
     });
   } catch (err) {
