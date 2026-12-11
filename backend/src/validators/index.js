@@ -86,6 +86,12 @@ const contract = z
 // A rule set sent back for a fresh Stripe check and question cards (shape of the agent's output)
 const contractReview = z.object({ rules: z.object({}).passthrough() });
 
+// Judge control: a finished outage of a fixed length
+const presetOutage = z.object({
+  customerId: z.string().regex(/^[a-f0-9]{24}$/, "customerId must be an id"),
+  minutes: z.number().positive().max(24 * 60),
+});
+
 // Text sent to the contract agent
 const contractText = z.object({
   text: z.string().trim().min(20, "paste the contract text").max(50000, "contract is too long (max 50,000 characters)"),
@@ -98,4 +104,4 @@ const stripeCheck = z.object({
   feeCents: z.number().int().positive().optional(),
 });
 
-module.exports = { register, login, customer, event, sync, contract, contractText, contractReview, stripeCheck };
+module.exports = { register, login, customer, event, sync, contract, contractText, contractReview, stripeCheck, presetOutage };

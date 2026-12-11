@@ -12,12 +12,16 @@
 //   - DELETES all customers, contracts, incidents, credits and events (logins are kept)
 //   - creates the three customers for one Ouch login, plus Kestrel's seeded maintenance incident
 //
-// Usage: npm run seed -- [--email you@example.com]
-//   --email  the Ouch login that owns the demo (default: the only login, if there is just one)
+// Usage: npm run seed -- [--email you@example.com] [--with-contracts]
+//   --email           the Ouch login that owns the demo (default: the only login, if there is just one)
+//   --with-contracts  also save the Northwind and Kestrel contracts (rule sets from samples/ANSWER-KEY.md),
+//                     as they would be before going on stage; Brightwave is left for the live agent demo
 require("../src/config/env");
 const mongoose = require("mongoose");
 const Stripe = require("stripe");
-const { Merchant, Customer, Contract, Incident, Credit, Event } = require("../src/models");
+const fs = require("node:fs");
+const path = require("node:path");
+const { Merchant, Customer, Contract, Incident, Credit, Event, StripeEvent } = require("../src/models");
 
 const SEED = "v2";
 const CLOCK_PREFIX = "ouch-demo ";
@@ -229,6 +233,7 @@ async function main() {
     incidents: (await Incident.deleteMany({})).deletedCount,
     credits: (await Credit.deleteMany({})).deletedCount,
     events: (await Event.deleteMany({})).deletedCount,
+    stripeEvents: (await StripeEvent.deleteMany({})).deletedCount,
   };
   console.log("MongoDB wiped:", wiped);
   const ids = {};
@@ -243,6 +248,25 @@ async function main() {
     source: "seed", note: "Planned work during Kestrel's Sunday maintenance window",
   });
   console.log(`MongoDB: 3 customers created, Kestrel incident ${maint.start.toISOString()} - ${maint.end.toISOString()}`);
+
+  if (process.argv.includes("--with-contracts")) {
+    const sample = (f) => fs.readFileSync(path.join(__dirname, "../samples", f), "utf8");
+    const common = { merchantId: merchant._id, outcome: "credit", billingTiming: "advance" };
+    await Contract.create({
+      ...common, customerId: ids["NW-001"], customerReference: "NW-001", billingEmail: "billing@northwind-retail.test",
+      feeCents: 200000, currency: "usd", promisedUptime: 99.9, ruleType: "tiered_percent", chargesBasis: "base_and_usage", capPercent: 30,
+      tiers: [{ maxUptime: 99.9, inclusive: false, discountPercent: 10 }, { maxUptime: 99, inclusive: false, discountPercent: 25 }],
+      sourceText: sample("01-northwind.md"),
+    });
+    await Contract.create({
+      ...common, customerId: ids["KS-003"], customerReference: "KS-003", billingEmail: "accounts@kestrel-analytics.test",
+      feeCents: 150000, currency: "gbp", promisedUptime: 99.9, ruleType: "tiered_percent", chargesBasis: "base",
+      tiers: [{ maxUptime: 99.9, inclusive: false, discountPercent: 10 }, { maxUptime: 99.5, inclusive: false, discountPercent: 20 }],
+      exclusions: { windows: [{ day: "sunday", start: "02:00", end: "04:00", timeZone: "UTC" }], minOutageMinutes: 5 },
+      sourceText: sample("03-kestrel.md"),
+    });
+    console.log("MongoDB: Northwind and Kestrel contracts saved");
+  }
 
   // Check: the upcoming invoices (meter events are aggregated asynchronously, so poll)
   console.log("\nUpcoming invoices (expected: base + bandwidth):");

@@ -85,3 +85,11 @@ button.option.chosen { border-color: #2e9d5b; background: #ecfdf3; box-shadow: 0
 .clause { font-size: .7rem; font-weight: 400; padding: 0 .4rem; border-radius: 999px; background: #eef0f3; color: var(--muted); cursor: help; margin-left: .3rem; }
 .clause.medium { background: #fef3c7; color: var(--warn); }
 .clause.low { background: #fde2e2; color: #b42323; }
+
+/* Server tiles with preset outage buttons */
+.server { flex-direction: column; align-items: stretch; }
+.server > div:first-child { display: flex; align-items: center; gap: 8px; }
+.server .dot { display: inline-block; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+button.small { padding: .2rem .55rem; font-size: .78rem; background: #fff; color: inherit; border: 1px solid #cbd5e1; }
+button.small:hover:not(:disabled) { border-color: var(--brand); }

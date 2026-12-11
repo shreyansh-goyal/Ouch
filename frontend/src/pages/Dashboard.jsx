@@ -11,36 +11,71 @@ export function StatusBadge({ credit }) {
   return <span className="badge">Nothing owed</span>;
 }
 
-// Live state of every customer's server, from the simulator's events
+const PRESETS = [
+  { minutes: 45, label: "45-min outage" },
+  { minutes: 150, label: "2.5-hour outage" },
+  { minutes: 3, label: "3-min blip" },
+];
+
+// Live state of every customer's server (from monitoring events), with preset outage buttons for demos
 function Servers() {
   const [data, setData] = useState(null);
-  useEffect(() => poll(() => api("GET", "/incidents").then(setData).catch(() => {}), 2000), []);
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  const load = () => api("GET", "/incidents").then(setData).catch(() => {});
+  useEffect(() => poll(load, 2000), []);
+
+  async function preset(s, p) {
+    setBusy(`${s.customerId}-${p.minutes}`);
+    setMsg("");
+    try {
+      await api("POST", "/incidents/preset", { customerId: s.customerId, minutes: p.minutes });
+      setMsg(`${s.name}: ${p.label} recorded`);
+      load();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
   if (!data) return null;
   return (
     <div className="card">
       <div className="row between">
         <h3>Servers</h3>
-        {data.timeScale !== 1 && <span className="muted">Demo speed: 1 real minute counts as {data.timeScale} minutes</span>}
+        {data.timeScale !== 1 && <span className="muted">Live outages from monitoring run at demo speed: 1 real minute counts as {data.timeScale} minutes</span>}
       </div>
       <div className="servers">
         {data.servers.filter((s) => s.ref).map((s) => (
           <div key={s.customerId} className={`server ${s.down ? "down" : "up"}`}>
-            <span className="dot" /> <b>{s.name}</b> <span className="muted">{s.ref}</span>
-            <span className="state">{s.down ? "DOWN" : "Up"}</span>
+            <div>
+              <span className="dot" /> <b>{s.name}</b> <span className="muted">{s.ref}</span>
+              <span className="state">{s.down ? "DOWN" : "Up"}</span>
+            </div>
+            <div className="presets">
+              {PRESETS.map((p) => (
+                <button key={p.minutes} className="small" disabled={s.down || !!busy} onClick={() => preset(s, p)}>
+                  {busy === `${s.customerId}-${p.minutes}` ? "…" : p.label}
+                </button>
+              ))}
+            </div>
           </div>
         ))}
       </div>
+      {msg && <p className="muted">{msg}</p>}
       {data.incidents.length > 0 && (
         <details>
           <summary className="muted">Latest incidents</summary>
           <table>
-            <thead><tr><th>Customer</th><th>Down at</th><th>Back up at</th></tr></thead>
+            <thead><tr><th>Customer</th><th>Down at</th><th>Back up at</th><th>Source</th></tr></thead>
             <tbody>
               {data.incidents.slice(0, 10).map((i) => (
                 <tr key={i.id}>
                   <td>{i.customer?.name}</td>
                   <td>{fmtDate(i.startedAt)}</td>
                   <td>{i.ongoing ? <b className="bad">still down</b> : fmtDate(i.endedAt)}</td>
+                  <td className="muted">{i.source}</td>
                 </tr>
               ))}
             </tbody>
@@ -48,6 +83,28 @@ function Servers() {
         </details>
       )}
     </div>
+  );
+}
+
+// Reset demo: reruns the seed (fresh Stripe customers and test clocks, Northwind and Kestrel contracts saved)
+function ResetDemo() {
+  const [job, setJob] = useState(null);
+  useEffect(() => poll(() => api("GET", "/demo/reset").then(setJob).catch(() => {}), 3000), []);
+  async function reset() {
+    if (!window.confirm("Reset the demo? This deletes all contracts, incidents and credits in Ouch and creates fresh Stripe test customers. It takes about a minute.")) return;
+    try {
+      setJob(await api("POST", "/demo/reset"));
+    } catch (e) {
+      setJob({ state: "failed", log: [e.message] });
+    }
+  }
+  const running = job?.state === "running";
+  return (
+    <span className="row">
+      <button className="link" onClick={reset} disabled={running}>{running ? "Resetting demo…" : "Reset demo"}</button>
+      {job?.state === "failed" && <span className="error" title={(job.log || []).join("\n")}>Reset failed: {(job.log || []).slice(-1)[0]}</span>}
+      {job?.state === "done" && job.finishedAt && Date.now() - new Date(job.finishedAt) < 60000 && <span className="muted">Demo reset.</span>}
+    </span>
   );
 }
 
@@ -138,6 +195,7 @@ export default function Dashboard() {
 
       <div className="row between">
         <h2>Downtime &amp; credits</h2>
+        <ResetDemo />
         <label className="inline">Month <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
       </div>
 
