@@ -118,3 +118,13 @@ exports.outage = async (req, res) => {
   });
   res.status(201).json({ ok: true, incidentId: incident._id, minutes });
 };
+
+// POST /api/events/speed { timeScale } -> how fast live outages count (1 real minute = timeScale minutes).
+// Set from the control room; also applies to outages in progress, so a running outage speeds up at once.
+exports.speed = async (req, res) => {
+  const { Incident } = require("../models");
+  const { demo } = require("../config/env");
+  demo.timeScale = req.body.timeScale;
+  await Incident.updateMany({ open: true, source: "monitor" }, { timeScale: demo.timeScale });
+  res.json({ timeScale: demo.timeScale });
+};

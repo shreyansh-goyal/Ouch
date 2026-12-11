@@ -11,5 +11,6 @@ router.post("/sync", validate(schemas.sync), ctrl.sync);
 router.get("/servers", ctrl.servers);
 router.post("/usage", validate(schemas.usage), ctrl.usage);
 router.post("/outage", validate(schemas.outage), ctrl.outage);
+router.post("/speed", validate(schemas.speed), ctrl.speed);
 
 module.exports = router;

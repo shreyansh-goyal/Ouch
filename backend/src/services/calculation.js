@@ -93,7 +93,7 @@ function calculate({ contract, incidents, range, now, charges, timeScale = 1 }) 
     const s = new Date(i.startedAt).getTime();
     const e = i.endedAt ? new Date(i.endedAt).getTime() : nowMs;
     const source = i.source || "monitor";
-    const scale = source === "monitor" ? timeScale : 1;
+    const scale = source === "monitor" ? i.timeScale || timeScale : 1;
     const from = Math.max(s, start);
     const to = Math.min(e, end, nowMs);
     const inMonthMs = Math.max(0, to - from);

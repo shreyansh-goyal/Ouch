@@ -87,6 +87,9 @@ const contract = z
 const contractReview = z.object({ rules: z.object({}).passthrough() });
 
 // Judge control: a finished outage of a fixed length
+// Control room: demo speed for live outages
+const speed = z.object({ timeScale: z.number().int().min(1).max(1440) });
+
 // Control room quick outage
 const outage = z.object({ ref: z.string().min(1).max(40), minutes: z.number().positive().max(24 * 60) });
 
@@ -116,4 +119,4 @@ const stripeCheck = z.object({
   feeCents: z.number().int().positive().optional(),
 });
 
-module.exports = { register, login, customer, event, sync, contract, contractText, contractReview, stripeCheck, portalRegister, rackCount, usage, outage };
+module.exports = { register, login, customer, event, sync, contract, contractText, contractReview, stripeCheck, portalRegister, rackCount, usage, outage, speed };

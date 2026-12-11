@@ -11,56 +11,6 @@ export function StatusBadge({ credit }) {
   return <span className="badge">Nothing owed</span>;
 }
 
-// Live state of every customer's server, as reported by the datacenter's monitoring (read-only:
-// Ouch measures downtime, it never causes it; outages are triggered in the datacenter control room)
-function Servers() {
-  const [data, setData] = useState(null);
-  const load = () => api("GET", "/incidents").then(setData).catch(() => {});
-  useEffect(() => poll(load, 2000), []);
-
-  if (!data) return null;
-  return (
-    <div className="card">
-      <div className="row between">
-        <h3>Servers <span className="muted" style={{ fontWeight: 400, fontSize: ".85rem" }}>live from the datacenter's monitoring and meters</span></h3>
-        {data.timeScale !== 1 && <span className="muted">Live outages from monitoring run at demo speed: 1 real minute counts as {data.timeScale} minutes</span>}
-      </div>
-      <div className="servers">
-        {data.servers.filter((s) => s.ref).map((s) => (
-          <div key={s.customerId} className={`server ${s.down ? "down" : "up"}`}>
-            <div>
-              <span className="dot" /> <b>{s.name}</b>
-              <span className="state">{s.down ? "DOWN" : "UP"}</span>
-            </div>
-            <div className="gb">
-              <span className={`badge ${s.kind === "portal" ? "portal" : "contract"}`}>{s.kind === "portal" ? "Portal" : "Enterprise"}</span>{" "}
-              {s.ref} · {s.racks} rack{s.racks > 1 ? "s" : ""} · {Math.round(s.monthGb).toLocaleString()} GB this month
-            </div>
-          </div>
-        ))}
-      </div>
-      {data.incidents.length > 0 && (
-        <details>
-          <summary className="muted">Latest incidents</summary>
-          <table>
-            <thead><tr><th>Customer</th><th>Down at</th><th>Back up at</th><th>Source</th></tr></thead>
-            <tbody>
-              {data.incidents.slice(0, 10).map((i) => (
-                <tr key={i.id}>
-                  <td>{i.customer?.name}</td>
-                  <td>{fmtDate(i.startedAt)}</td>
-                  <td>{i.ongoing ? <b className="bad">still down</b> : fmtDate(i.endedAt)}</td>
-                  <td className="muted">{i.source}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-      )}
-    </div>
-  );
-}
-
 // Reset demo: reruns the seed (fresh Stripe customers and test clocks, Northwind and Kestrel contracts saved)
 function ResetDemo() {
   const [job, setJob] = useState(null);
@@ -174,10 +124,9 @@ export default function Dashboard() {
       <div className="page-head">
         <div>
           <h2>Overview</h2>
-          <p className="muted">Every client's uptime, bandwidth and SLA credit this month, and the invoices they land on.</p>
+          <p className="muted">SLA credits owed to enterprise clients this month, and the invoices they land on.</p>
         </div>
       </div>
-      <Servers />
 
       <div className="row between">
         <h3 style={{ margin: 0 }}>SLA credits</h3>

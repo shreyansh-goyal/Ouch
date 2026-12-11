@@ -1,4 +1,5 @@
 const { Customer, Incident, Event } = require("../models");
+const { demo } = require("../config/env");
 
 const isDuplicateKey = (err) => err && err.code === 11000;
 
@@ -7,7 +8,7 @@ const isDuplicateKey = (err) => err && err.code === 11000;
 async function applyState(customer, status, at) {
   if (status === "down") {
     try {
-      await Incident.create({ merchantId: customer.merchantId, customerId: customer._id, startedAt: at });
+      await Incident.create({ merchantId: customer.merchantId, customerId: customer._id, startedAt: at, timeScale: demo.timeScale });
       return "opened";
     } catch (err) {
       if (isDuplicateKey(err)) return "already_down"; // an incident is already open
@@ -17,7 +18,7 @@ async function applyState(customer, status, at) {
   const closed = await Incident.findOneAndUpdate(
     { customerId: customer._id, open: true },
     { open: false, endedAt: at },
-    { new: true }
+    { returnDocument: "after" }
   );
   return closed ? "closed" : "already_up";
 }

@@ -12,6 +12,8 @@ const schema = new Schema(
     // preset / seed = a finished incident of exact length (counted as is)
     source: { type: String, enum: ["monitor", "preset", "seed"], default: "monitor" },
     note: String, // e.g. why a seeded incident exists
+    // Demo speed for a monitor incident (1 real minute counts as this many), set from the control room
+    timeScale: { type: Number, default: null },
   },
   { timestamps: true }
 );
