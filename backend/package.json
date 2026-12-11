@@ -9,7 +9,8 @@
     "demo:setup": "node scripts/demo-setup.js",
     "seed": "node scripts/seed-demo.js",
     "models": "node scripts/list-models.js",
-    "stripe:sandbox-setup": "node scripts/stripe-sandbox-setup.js"
+    "stripe:sandbox-setup": "node scripts/stripe-sandbox-setup.js",
+    "test": "node --test test/*.test.js"
   },
   "license": "ISC",
   "dependencies": {

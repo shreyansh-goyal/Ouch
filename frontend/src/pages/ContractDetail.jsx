@@ -9,6 +9,14 @@ const modeLabel = {
   out_of_band_amount: "recorded as refunded outside Stripe (the invoice was paid outside Stripe)",
 };
 
+// "Sunday 02:00-04:00 UTC; outages under 5 min" from the contract's exclusion rules
+function exclusionText(ex) {
+  if (!ex) return "";
+  const parts = (ex.windows || []).map((w) => `maintenance ${w.day} ${w.start}-${w.end} ${w.timeZone || "UTC"}`);
+  if (ex.minOutageMinutes > 0) parts.push(`outages under ${ex.minOutageMinutes} min`);
+  return parts.join("; ");
+}
+
 export default function ContractDetail() {
   const { id, month } = useParams();
   const [c, setC] = useState(null);
@@ -64,8 +72,14 @@ export default function ContractDetail() {
       </div>
 
       <div className="stats">
-        <div className="card stat"><span className="muted">Uptime (promised {c.promisedUptime}%)</span><b className={c.slaBreached ? "bad" : ""}>{c.uptimePercent}%</b></div>
-        <div className="card stat"><span className="muted">Downtime</span><b>{c.downtimeMinutes} min</b></div>
+        <div className="card stat">
+          <span className="muted">Uptime{c.promisedUptime != null ? ` (promised ${c.promisedUptime}%)` : ""}</span>
+          <b className={c.slaBreached ? "bad" : ""}>{c.uptimePercent}%</b>
+        </div>
+        <div className="card stat">
+          <span className="muted">Counted downtime{c.excludedMinutes > 0 ? ` (${c.excludedMinutes} min excluded)` : ""}</span>
+          <b>{c.downtimeMinutes} min</b>
+        </div>
         <div className="card stat"><span className="muted">{c.outcome === "refund" ? "Refund" : "Credit"} owed this month</span><b>{money(c.amountCents, c.currency)}</b></div>
         {c.creditedCents > 0 && (
           <div className="card stat"><span className="muted">Already credited · still to credit</span><b>{money(c.creditedCents, c.currency)} · <span className={c.remainingCents > 0 ? "bad" : ""}>{money(c.remainingCents, c.currency)}</span></b></div>
@@ -76,17 +90,37 @@ export default function ContractDetail() {
         <h3>How this was calculated</h3>
         <ol className="calc">
           <li>
-            Downtime this month: <b>{c.downtimeMinutes} min</b> out of {c.monthMinutes} min
-            {c.timeScale !== 1 && <span className="muted"> (demo speed ×{c.timeScale})</span>}
+            Counted downtime: <b>{c.downtimeMinutes} min</b> out of {c.monthMinutes} min in the month
+            {c.excludedMinutes > 0 && <> ({c.excludedMinutes} min excluded by the contract, see Incidents)</>}
+            {c.timeScale !== 1 && <span className="muted"> · live outages at demo speed ×{c.timeScale}</span>}
+            {exclusionText(c.exclusionRules) && <div className="muted">Exclusions: {exclusionText(c.exclusionRules)}</div>}
           </li>
-          <li>Uptime = ({c.monthMinutes} − {c.downtimeMinutes}) ÷ {c.monthMinutes} = <b>{c.uptimePercent}%</b></li>
-          <li>Contract promises <b>{c.promisedUptime}%</b> → {c.slaBreached ? <b className="bad">promise broken</b> : "promise kept"}</li>
           <li>
-            {c.matchedTier
-              ? <>Uptime is {c.matchedTier.inclusive === false ? "below" : "at or below"} <b>{c.matchedTier.maxUptime}%</b> → <b>{c.matchedTier.discountPercent}%</b> of the fee</>
-              : "No tier matched → 0%"}
+            Charges: {money(c.charges.baseCents, c.currency)} base
+            {c.charges.basis === "base_and_usage"
+              ? <> + {money(c.charges.usageCents, c.currency)} bandwidth{c.charges.usageQuantity != null && ` (${c.charges.usageQuantity.toLocaleString()} GB)`} = <b>{money(c.charges.chargesCents, c.currency)}</b></>
+              : <> only = <b>{money(c.charges.chargesCents, c.currency)}</b> <span className="muted">(bandwidth not included under this contract)</span></>}
+            {c.charges.source && <div className="muted">From Stripe: {c.charges.source}</div>}
           </li>
-          <li>{money(c.feeCents, c.currency)} × {c.discountPercent}% = <b>{money(c.amountCents, c.currency)}</b></li>
+          {c.ruleType === "per_hour" ? (
+            <li>
+              {c.fullHours} full hours down × {c.perHour?.percent}% per hour = <b>{c.uncappedPercent}%</b>
+              {c.perHour?.maxPercent != null && <span className="muted"> (at most {c.perHour.maxPercent}%)</span>}
+            </li>
+          ) : (
+            <>
+              <li>Uptime = ({c.monthMinutes} − {c.downtimeMinutes}) ÷ {c.monthMinutes} = <b>{c.uptimePercent}%</b>
+                {c.uptimeExact != null && c.uptimeExact !== c.uptimePercent && <span className="muted"> (exactly {c.uptimeExact.toFixed(5)}%, compared unrounded)</span>}
+              </li>
+              <li>
+                {c.matchedTier
+                  ? <>Uptime is {c.matchedTier.inclusive === false ? "below" : "at or below"} <b>{c.matchedTier.maxUptime}%</b> → <b>{c.matchedTier.discountPercent}%</b></>
+                  : "No tier matched → 0%"}
+              </li>
+            </>
+          )}
+          {c.capApplied && <li>Capped by the contract at <b>{c.capPercent}%</b></li>}
+          <li>{money(c.charges.chargesCents, c.currency)} × {c.discountPercent}% = <b>{money(c.amountCents, c.currency)}</b></li>
           {c.creditedCents > 0 && (
             <li>Already credited {money(c.creditedCents, c.currency)} → still to credit <b>{money(c.remainingCents, c.currency)}</b></li>
           )}
@@ -98,14 +132,15 @@ export default function ContractDetail() {
         <h3>Incidents</h3>
         {c.incidents.length === 0 ? <p className="muted">No downtime this month.</p> : (
           <table>
-            <thead><tr><th>Down at</th><th>Back up at</th><th>Real duration</th><th>Counted</th></tr></thead>
+            <thead><tr><th>Down at</th><th>Back up at</th><th>Duration</th><th>Counted</th><th>Why not counted</th></tr></thead>
             <tbody>
               {c.incidents.map((i) => (
                 <tr key={i.id}>
-                  <td>{fmtDate(i.startedAt)}</td>
+                  <td>{fmtDate(i.startedAt)}{i.source !== "monitor" && <span className="muted"> · {i.source}</span>}</td>
                   <td>{i.ongoing ? <b className="bad">still down</b> : fmtDate(i.endedAt)}</td>
-                  <td>{i.realMinutes} min</td>
-                  <td>{i.countedMinutes} min</td>
+                  <td>{i.countedMinutes} min{i.source === "monitor" && c.timeScale !== 1 && <span className="muted"> ({i.realMinutes} real)</span>}</td>
+                  <td>{i.chargeableMinutes} min</td>
+                  <td className="muted">{i.exclusion ? i.exclusion.text : ""}</td>
                 </tr>
               ))}
             </tbody>

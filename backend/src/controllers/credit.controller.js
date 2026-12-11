@@ -22,7 +22,7 @@ async function ownedContract(req) {
 // GET /api/credits?month=2026-12 -> every contract for that month
 exports.listForMonth = async (req, res) => {
   const month = requireMonth(req.query.month);
-  const contracts = await Contract.find({ merchantId: req.merchantId }).populate("customerId", "name email ref");
+  const contracts = await Contract.find({ merchantId: req.merchantId }).populate("customerId", "name email ref stripeCustomerId");
   const out = [];
   for (const c of contracts) {
     out.push({ contractId: c._id, customer: c.customerId, ...(await creditFor(c, month)) });
@@ -50,7 +50,7 @@ exports.approve = async (req, res) => {
   const month = requireMonth(req.params.month);
   const contract = await ownedContract(req);
 
-  const calc = await computeCredit(contract, month);
+  const calc = await computeCredit(contract, month, { fresh: true });
   if (!calc.periodComplete && !demo.allowEarlyApproval) throw new ApiError(400, "Month is not over yet");
   if (calc.ongoingIncident) throw new ApiError(400, "The server is still down. Approve after the incident is closed.");
 
@@ -70,7 +70,9 @@ exports.approve = async (req, res) => {
     const customer = await Customer.findById(contract.customerId._id);
     const sc = await stripeSvc.resolveCustomer(customer);
     const invoice = await stripeSvc.findInvoice(sc.id, contract.currency, dueCents);
-    const base = `SLA ${calc.outcome} ${month}: uptime ${calc.uptimePercent}% vs ${calc.promisedUptime}% promised (${calc.discountPercent}% of fee)`;
+    const what = calc.ruleType === "per_hour" ? `${calc.fullHours} full hours down` : `uptime ${calc.uptimePercent}%`;
+    const basis = calc.charges.basis === "base_and_usage" ? "base + usage" : "base fee";
+    const base = `SLA ${calc.outcome} ${month}: ${what} (${calc.discountPercent}% of ${basis})`;
     const description =
       sequence === 1 ? base : `${base}, additional: ${fmt(calc.amountCents)} owed minus ${fmt(alreadyCredited)} already credited`;
     const { note, mode } = await stripeSvc.createCreditNote({

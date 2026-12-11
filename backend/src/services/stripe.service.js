@@ -138,6 +138,70 @@ async function listBilling(stripeCustomerId, currency) {
   }
 }
 
+// What the customer is billed for a month, from the invoice that settles it: the one whose metered
+// (usage) line covers that month. Before the month closes that's the upcoming invoice (preview);
+// afterwards it's a real invoice. Base = licensed subscription lines on that invoice (billed in
+// advance, same price every month); usage = metered lines for the month. Invoice items (such as
+// Ouch's own SLA credits) are ignored, so a second approval isn't calculated on a reduced total.
+// Returns null when no invoice covers the month. Cached for 60 s; pass fresh to skip the cache.
+const chargesCache = new Map();
+async function chargesForMonth(stripeCustomerId, range, { fresh = false } = {}) {
+  const cacheKey = `${stripeCustomerId}:${range.start.toISOString()}`;
+  const hit = chargesCache.get(cacheKey);
+  if (!fresh && hit && Date.now() - hit.at < 60 * 1000) return hit.value;
+
+  const stripe = getStripe();
+  const from = range.start.getTime() / 1000;
+  const to = range.end.getTime() / 1000;
+  try {
+    const subs = (await stripe.subscriptions.list({ customer: stripeCustomerId, status: "all", limit: 10 })).data;
+    const metered = new Set();
+    for (const s of subs) for (const it of s.items.data) if (it.price?.recurring?.usage_type === "metered") metered.add(it.id);
+
+    const subLine = (l) => l.parent?.type === "subscription_item_details" ? l.parent.subscription_item_details : null;
+    const usageLines = (inv) =>
+      inv.lines.data.filter((l) => {
+        const d = subLine(l);
+        return d && metered.has(d.subscription_item) && l.period.start >= from && l.period.start < to;
+      });
+
+    let invoice = null;
+    let source = null;
+    const live = subs.find((s) => ["active", "trialing", "past_due"].includes(s.status));
+    if (live) {
+      const preview = await stripe.invoices.createPreview({ customer: stripeCustomerId, subscription: live.id });
+      if (usageLines(preview).length) [invoice, source] = [preview, "upcoming invoice"];
+    }
+    if (!invoice) {
+      const { data } = await stripe.invoices.list({ customer: stripeCustomerId, limit: 12 });
+      const found = data.find((inv) => inv.status !== "void" && usageLines(inv).length);
+      if (found) [invoice, source] = [found, `invoice ${found.number || found.id}`];
+    }
+
+    let value = null;
+    if (invoice) {
+      const usage = usageLines(invoice);
+      const base = invoice.lines.data.filter((l) => {
+        const d = subLine(l);
+        return d && !metered.has(d.subscription_item) && !d.proration;
+      });
+      value = {
+        baseCents: base.reduce((sum, l) => sum + l.amount, 0),
+        usageCents: usage.reduce((sum, l) => sum + l.amount, 0),
+        usageQuantity: usage.reduce((sum, l) => sum + (l.quantity || 0), 0),
+        currency: invoice.currency,
+        source,
+        invoiceId: invoice.id && !invoice.id.startsWith("upcoming") ? invoice.id : null,
+        hostedInvoiceUrl: invoice.hosted_invoice_url || null,
+      };
+    }
+    chargesCache.set(cacheKey, { at: Date.now(), value });
+    return value;
+  } catch (err) {
+    throw stripeError(err);
+  }
+}
+
 // Wrapped so callers get readable errors
 async function findStripeCustomers(ref) {
   try {
@@ -147,4 +211,4 @@ async function findStripeCustomers(ref) {
   }
 }
 
-module.exports = { resolveCustomer, findInvoice, createCreditNote, findStripeCustomers, listBilling };
+module.exports = { resolveCustomer, findInvoice, createCreditNote, findStripeCustomers, listBilling, chargesForMonth };

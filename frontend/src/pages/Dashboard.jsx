@@ -97,7 +97,7 @@ export default function Dashboard() {
                   {rows.map((r) => (
                     <tr key={r.contractId}>
                       <td>{r.customer?.name} <span className="muted">{r.customer?.ref}</span></td>
-                      <td>{r.promisedUptime}%</td>
+                      <td>{r.promisedUptime != null ? `${r.promisedUptime}%` : r.ruleType === "per_hour" ? "per hour" : "—"}</td>
                       <td className={r.slaBreached ? "bad" : ""}>{r.uptimePercent}%</td>
                       <td>{r.downtimeMinutes} min</td>
                       <td>{r.discountPercent}%</td>

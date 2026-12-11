@@ -1,84 +1,56 @@
-const { Incident, Credit } = require("../models");
+const { Incident, Credit, Customer } = require("../models");
 const { monthRange } = require("../utils/month");
 const { demo } = require("../config/env");
+const { calculate } = require("./calculation");
+const stripeSvc = require("./stripe.service");
 
-const round = (n, d = 3) => Math.round(n * 10 ** d) / 10 ** d;
-const MIN = 60 * 1000;
-
-// Downtime of one customer in a month, from incidents (exact start/end times).
-// Incidents are clipped to the month; an open incident counts up to now.
-// demo.timeScale multiplies real durations (60 = one real minute counts as an hour).
-async function getDowntime(customerId, range, now = new Date()) {
-  const incidents = await Incident.find({
+// A customer's incidents that touch the month, oldest first
+function incidentsFor(customerId, range) {
+  return Incident.find({
     customerId,
     startedAt: { $lt: range.end },
     $or: [{ endedAt: null }, { endedAt: { $gt: range.start } }],
   })
     .sort({ startedAt: 1 })
     .lean();
+}
 
-  const monthMinutes = (range.end - range.start) / MIN;
-  const list = incidents.map((i) => {
-    const from = Math.max(i.startedAt.getTime(), range.start.getTime());
-    const to = Math.min((i.endedAt || now).getTime(), range.end.getTime(), now.getTime());
-    const realMinutes = Math.max(0, to - from) / MIN;
-    return {
-      id: i._id,
-      startedAt: i.startedAt,
-      endedAt: i.endedAt,
-      ongoing: !i.endedAt,
-      realMinutes: round(realMinutes, 2),
-      source: i.source || "monitor",
-      // Only live monitor incidents are sped up for the demo; preset and seeded ones have exact lengths
-      countedMinutes: round(realMinutes * ((i.source || "monitor") === "monitor" ? demo.timeScale : 1), 2),
-    };
-  });
-
-  const downtimeMinutes = Math.min(monthMinutes, list.reduce((s, i) => s + i.countedMinutes, 0));
-  return {
-    monthMinutes,
-    downtimeMinutes: round(downtimeMinutes, 2),
-    uptimePercent: round(((monthMinutes - downtimeMinutes) / monthMinutes) * 100),
-    incidents: list,
-    ongoing: list.some((i) => i.ongoing),
-  };
+// What the credit is a percentage of: read from Stripe (the invoice that settles the month),
+// falling back to the contract's base fee when Stripe has no such invoice or can't be reached.
+async function chargesFor(contract, range, { fresh = false } = {}) {
+  const fallback = (why) => ({ baseCents: contract.feeCents, usageCents: 0, usageQuantity: null, source: `contract fee (${why})` });
+  const cust = contract.customerId && contract.customerId.stripeCustomerId !== undefined
+    ? contract.customerId
+    : await Customer.findById(contract.customerId._id || contract.customerId, "stripeCustomerId").lean();
+  if (!cust || !cust.stripeCustomerId) return fallback("not linked to Stripe");
+  try {
+    const c = await stripeSvc.chargesForMonth(cust.stripeCustomerId, range, { fresh });
+    if (!c) return fallback("no Stripe invoice covers this month");
+    if (c.currency && contract.currency && c.currency !== contract.currency) return fallback(`Stripe bills in ${c.currency.toUpperCase()}`);
+    return c;
+  } catch (err) {
+    return fallback(`Stripe unavailable: ${err.message}`);
+  }
 }
 
 // Apply the contract rules to one month. Returns every step so the UI can show it.
-async function computeCredit(contract, month) {
+// fresh: read charges from Stripe now instead of the 60-second cache (used when approving).
+async function computeCredit(contract, month, { fresh = false } = {}) {
   const range = monthRange(month);
-  const d = await getDowntime(contract.customerId._id || contract.customerId, range);
-
-  // The matching tier with the biggest discount. Inclusive tiers match "at or below", others strictly "below".
-  const matches = (t) => (t.inclusive === false ? d.uptimePercent < t.maxUptime : d.uptimePercent <= t.maxUptime);
-  const matchedTier = contract.tiers.filter(matches).sort((a, b) => b.discountPercent - a.discountPercent)[0] || null;
-
-  const discountPercent = matchedTier ? matchedTier.discountPercent : 0;
-  const amountCents = Math.round((contract.feeCents * discountPercent) / 100);
-  const periodComplete = new Date() >= range.end;
-
+  const now = new Date();
+  const [incidents, charges] = await Promise.all([
+    incidentsFor(contract.customerId._id || contract.customerId, range),
+    chargesFor(contract, range, { fresh }),
+  ]);
+  const result = calculate({ contract, incidents, range, now, charges, timeScale: demo.timeScale });
   return {
     month,
-    periodComplete,
+    periodComplete: now >= range.end,
     timeScale: demo.timeScale,
-    promisedUptime: contract.promisedUptime,
-    slaBreached: d.uptimePercent < contract.promisedUptime,
-    monthMinutes: d.monthMinutes,
-    downtimeMinutes: d.downtimeMinutes,
-    uptimePercent: d.uptimePercent,
-    incidents: d.incidents,
-    ongoingIncident: d.ongoing,
-    matchedTier: matchedTier
-      ? { maxUptime: matchedTier.maxUptime, inclusive: matchedTier.inclusive !== false, discountPercent: matchedTier.discountPercent }
-      : null,
     outcome: contract.outcome || "credit",
-    feeCents: contract.feeCents,
-    discountPercent,
-    amountCents,
-    currency: contract.currency,
-    formula:
-      `uptime = (${d.monthMinutes} - ${d.downtimeMinutes}) / ${d.monthMinutes} x 100 = ${d.uptimePercent}%; ` +
-      `credit = fee ${contract.feeCents} x ${discountPercent}% = ${amountCents}`,
+    exclusionRules: contract.exclusions || null,
+    hostedInvoiceUrl: charges.hostedInvoiceUrl || null,
+    ...result,
   };
 }
 
@@ -116,4 +88,4 @@ async function creditFor(contract, month) {
   };
 }
 
-module.exports = { getDowntime, computeCredit, creditFor, approvalsFor };
+module.exports = { computeCredit, creditFor, approvalsFor };

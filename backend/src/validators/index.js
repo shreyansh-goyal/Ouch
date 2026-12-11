@@ -34,21 +34,53 @@ const sync = z.object({
   states: z.array(z.object({ ref, status: z.enum(["down", "up"]) })).max(500),
 });
 
-// Example: promisedUptime 99, tiers [{ maxUptime: 97, discountPercent: 5 }]
+// A client's rule set (see models/Contract.js). tiered_percent needs tiers; per_hour needs perHour.
 // inclusive true = "uptime at or below maxUptime"; false = strictly "below maxUptime"
 // The customer is found (or created) by customerReference, after it's confirmed in Stripe
-const contract = z.object({
-  customerReference: ref,
-  customerName: z.string().trim().min(1).max(200).optional(),
-  feeCents: z.number().int().positive(),
-  currency: z.string().trim().length(3).toLowerCase().default("usd"),
-  promisedUptime: percent,
-  tiers: z.array(z.object({ maxUptime: percent, inclusive: z.boolean().default(true), discountPercent: percent })),
-  outcome: z.enum(["refund", "credit"]).default("credit"),
-  billingTiming: z.enum(["advance", "arrears", "unspecified"]).default("unspecified"),
-  sourceText: z.string().max(50000).optional(),
-  billingEmail: z.string().trim().toLowerCase().email().optional(),
-});
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time must be HH:MM");
+const timeZone = z.string().trim().refine((tz) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}, "unknown time zone");
+const contract = z
+  .object({
+    customerReference: ref,
+    customerName: z.string().trim().min(1).max(200).optional(),
+    feeCents: z.number().int().positive(),
+    currency: z.string().trim().length(3).toLowerCase().default("usd"),
+    promisedUptime: percent.nullish(),
+    ruleType: z.enum(["tiered_percent", "per_hour"]).default("tiered_percent"),
+    tiers: z.array(z.object({ maxUptime: percent, inclusive: z.boolean().default(true), discountPercent: percent })).default([]),
+    perHour: z.object({ percent: percent, maxPercent: percent.nullish() }).nullish(),
+    chargesBasis: z.enum(["base", "base_and_usage"]).default("base"),
+    capPercent: percent.nullish(),
+    exclusions: z
+      .object({
+        windows: z
+          .array(
+            z.object({
+              day: z.enum(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]),
+              start: hhmm,
+              end: hhmm,
+              timeZone: timeZone.default("UTC"),
+            })
+          )
+          .max(14)
+          .default([]),
+        minOutageMinutes: z.number().min(0).max(1440).default(0),
+      })
+      .default({ windows: [], minOutageMinutes: 0 }),
+    outcome: z.enum(["refund", "credit"]).default("credit"),
+    billingTiming: z.enum(["advance", "arrears", "unspecified"]).default("unspecified"),
+    sourceText: z.string().max(50000).optional(),
+    billingEmail: z.string().trim().toLowerCase().email().optional(),
+  })
+  .refine((c) => c.ruleType !== "tiered_percent" || c.tiers.length > 0, { message: "add at least one tier", path: ["tiers"] })
+  .refine((c) => c.ruleType !== "per_hour" || c.perHour, { message: "set the % per hour", path: ["perHour"] });
 
 // Text sent to the contract agent
 const contractText = z.object({
