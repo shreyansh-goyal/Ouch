@@ -16,10 +16,13 @@ const agentLimiter = rateLimit({
 router.param("id", validObjectId);
 
 router.get("/", ctrl.list);
+router.get("/samples", ctrl.samples);
 router.post("/", validate(schemas.contract), ctrl.create);
 router.delete("/:id", ctrl.remove);
 // Contract agent: read contract text, propose rules. Nothing is saved here.
 router.post("/extract", agentLimiter, validate(schemas.contractText), ctrl.extract);
+// Stripe check + question cards again after the person answered some cards
+router.post("/review", validate(schemas.contractReview), ctrl.review);
 // Re-check the customer in Stripe (read-only), e.g. after creating them there
 router.post("/check-stripe", validate(schemas.stripeCheck), ctrl.checkStripe);
 

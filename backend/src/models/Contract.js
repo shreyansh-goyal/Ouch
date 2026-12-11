@@ -31,6 +31,7 @@ const schema = new Schema(
     sourceText: String, // original contract text, when created through the contract agent
     customerReference: String, // reference written in the contract, e.g. "NW-001"
     billingEmail: String,
+    notes: [String], // clauses Ouch can't run, kept for people (answered question cards)
   },
   { timestamps: true }
 );

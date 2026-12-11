@@ -78,9 +78,13 @@ const contract = z
     billingTiming: z.enum(["advance", "arrears", "unspecified"]).default("unspecified"),
     sourceText: z.string().max(50000).optional(),
     billingEmail: z.string().trim().toLowerCase().email().optional(),
+    notes: z.array(z.string().max(2000)).max(30).default([]), // clauses handled outside Ouch
   })
   .refine((c) => c.ruleType !== "tiered_percent" || c.tiers.length > 0, { message: "add at least one tier", path: ["tiers"] })
   .refine((c) => c.ruleType !== "per_hour" || c.perHour, { message: "set the % per hour", path: ["perHour"] });
+
+// A rule set sent back for a fresh Stripe check and question cards (shape of the agent's output)
+const contractReview = z.object({ rules: z.object({}).passthrough() });
 
 // Text sent to the contract agent
 const contractText = z.object({
@@ -94,4 +98,4 @@ const stripeCheck = z.object({
   feeCents: z.number().int().positive().optional(),
 });
 
-module.exports = { register, login, customer, event, sync, contract, contractText, stripeCheck };
+module.exports = { register, login, customer, event, sync, contract, contractText, contractReview, stripeCheck };

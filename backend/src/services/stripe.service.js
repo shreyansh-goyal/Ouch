@@ -23,24 +23,43 @@ function stripeError(err) {
   return err;
 }
 
-// All Stripe customers whose metadata ouch_ref equals ref.
-// (Lists instead of searching: the Search API isn't available everywhere.)
-async function findCustomersByRef(ref) {
+// Every Stripe customer that carries an ouch_ref (lists instead of searching: the Search API isn't
+// available everywhere). Test mode: customers inside a test clock are only listed per clock.
+async function listRefCustomers() {
   const stripe = getStripe();
   const found = new Map();
   const scan = async (params) => {
     for await (const c of stripe.customers.list({ limit: 100, ...params })) {
-      if (c.metadata && c.metadata.ouch_ref === ref) found.set(c.id, c);
+      if (c.metadata && c.metadata.ouch_ref) found.set(c.id, c);
     }
   };
   await scan({});
-  // Test mode: customers inside a simulation (test clock) are only listed per clock
   try {
     for await (const clock of stripe.testHelpers.testClocks.list({ limit: 100 })) await scan({ test_clock: clock.id });
   } catch (err) {
     if (!(err && err.type === "StripeInvalidRequestError")) throw err; // live keys can't list test clocks
   }
   return [...found.values()];
+}
+
+// All Stripe customers whose metadata ouch_ref equals ref
+async function findCustomersByRef(ref) {
+  return (await listRefCustomers()).filter((c) => c.metadata.ouch_ref === ref);
+}
+
+// Clients billed in one currency, for picking the customer when a contract has no reference:
+// [{ id, ref, name, email, baseCents }] where baseCents is the fixed monthly fee of the live subscription
+async function listClients(currency) {
+  try {
+    const out = [];
+    for (const c of await listRefCustomers()) {
+      const { subscriptions } = await listBilling(c.id, currency);
+      if (subscriptions.length) out.push({ id: c.id, ref: c.metadata.ouch_ref, name: c.name || null, email: c.email || null, baseCents: subscriptions[0].amountCents });
+    }
+    return out;
+  } catch (err) {
+    throw stripeError(err);
+  }
 }
 
 // Find the Stripe customer for an Ouch customer: by the saved id, else by metadata ouch_ref = customer.ref.
@@ -243,6 +262,7 @@ module.exports = {
   createCreditItem,
   findStripeCustomers,
   listBilling,
+  listClients,
   chargesForMonth,
   clearChargesCache,
 };

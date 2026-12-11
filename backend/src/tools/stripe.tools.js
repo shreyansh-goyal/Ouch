@@ -1,5 +1,5 @@
 const { z } = require("zod");
-const { findStripeCustomers, listBilling } = require("../services/stripe.service");
+const { findStripeCustomers, listBilling, listClients } = require("../services/stripe.service");
 
 // Read-only Stripe lookups. Arguments are required and nullable-free so they also work in a model's strict mode.
 module.exports = [
@@ -23,5 +23,14 @@ module.exports = [
     }),
     readOnly: true,
     run: async ({ customerId, currency }) => ({ customerId, currency, ...(await listBilling(customerId, currency)) }),
+  },
+  {
+    name: "list_stripe_clients",
+    description:
+      "List every client in the Stripe account that has an ouch_ref and a live subscription in the given currency, " +
+      "with name, email, reference and fixed monthly fee in cents. Use it when a contract has no reference, to find the matching client.",
+    input: z.object({ currency: z.string().length(3).toLowerCase().describe("Three-letter currency code, e.g. eur") }),
+    readOnly: true,
+    run: async ({ currency }) => ({ currency, clients: await listClients(currency) }),
   },
 ];

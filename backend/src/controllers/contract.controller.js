@@ -1,21 +1,53 @@
 const { Customer, Contract, Credit } = require("../models");
 const { extractRules } = require("../services/contractAgent.service");
 const { checkBilling } = require("../services/billingCheck.service");
+const { buildCards } = require("../services/questionCards.service");
+const fs = require("node:fs/promises");
+const path = require("node:path");
 const ApiError = require("../utils/ApiError");
 
 const toCents = (fee) => (Number(fee) > 0 ? Math.round(Number(fee) * 100) : null);
 
-// POST /api/contracts/extract  { text } -> proposed rules + whether that customer is billed in Stripe
-exports.extract = async (req, res) => {
-  const rules = await extractRules(req.body.text, { merchantId: req.merchantId });
+// Stripe check + question cards for a rule set. Stripe errors become a problem, not a failure,
+// so a paid extraction is never thrown away.
+async function review(rules) {
   let stripe;
   try {
     stripe = await checkBilling({ ref: rules.customerReference, currency: rules.currency, feeCents: toCents(rules.monthlyFee) });
   } catch (err) {
-    // Don't throw away a paid extraction because Stripe hiccuped; saving re-checks anyway
     stripe = { ok: false, problem: `Couldn't check Stripe right now: ${err.message}. Try "Check Stripe again".` };
   }
-  res.json({ rules, stripe });
+  let cards = [];
+  try {
+    cards = await buildCards(rules, stripe);
+  } catch (err) {
+    stripe.warning = [stripe.warning, `Couldn't build every question: ${err.message}`].filter(Boolean).join(" ");
+  }
+  return { stripe, cards };
+}
+
+// POST /api/contracts/extract  { text } -> proposed rules, Stripe check, question cards
+exports.extract = async (req, res) => {
+  const rules = await extractRules(req.body.text, { merchantId: req.merchantId });
+  res.json({ rules, ...(await review(rules)) });
+};
+
+// POST /api/contracts/review  { rules } -> Stripe check and question cards again, after answers changed the rules
+exports.review = async (req, res) => {
+  res.json(await review(req.body.rules));
+};
+
+// GET /api/contracts/samples -> the sample contracts for the demo (backend/samples/*.md)
+const SAMPLES_DIR = path.join(__dirname, "../../samples");
+exports.samples = async (req, res) => {
+  const files = (await fs.readdir(SAMPLES_DIR)).filter((f) => /^\d+-.*\.md$/.test(f)).sort();
+  const out = [];
+  for (const f of files) {
+    const text = await fs.readFile(path.join(SAMPLES_DIR, f), "utf8");
+    const title = (text.match(/^#\s*(.+)$/m) || [null, f])[1];
+    out.push({ id: f.replace(/\.md$/, ""), title, text });
+  }
+  res.json(out);
 };
 
 // POST /api/contracts/check-stripe  { ref, currency, feeCents } -> re-check after fixing things in Stripe
