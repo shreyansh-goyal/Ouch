@@ -10,6 +10,10 @@ const app = express();
 
 app.use(helmet());
 app.use(cors({ origin: corsOrigin }));
+// Stripe webhooks need the raw body to check the signature, so this route comes before express.json
+app.post("/api/webhooks/stripe", express.raw({ type: "application/json", limit: "1mb" }), (req, res, next) =>
+  require("./controllers/webhook.controller").stripe(req, res).catch(next)
+);
 app.use(express.json({ limit: "100kb" }));
 if (!isProd) app.use(morgan("dev"));
 

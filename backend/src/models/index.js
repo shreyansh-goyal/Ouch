@@ -5,4 +5,5 @@ module.exports = {
   Incident: require("./Incident"),
   Event: require("./Event"),
   Credit: require("./Credit"),
+  StripeEvent: require("./StripeEvent"),
 };

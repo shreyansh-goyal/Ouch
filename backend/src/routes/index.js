@@ -12,6 +12,9 @@ router.use(requireAuth);
 router.use("/customers", require("./customer.routes"));
 router.get("/incidents", require("../controllers/incident.controller").list);
 router.use("/contracts", require("./contract.routes"));
+const month = require("../controllers/month.controller");
+router.get("/month/close", month.status);
+router.post("/month/close", month.close);
 router.use("/", require("./credit.routes"));
 
 module.exports = router;

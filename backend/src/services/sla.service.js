@@ -50,6 +50,7 @@ async function computeCredit(contract, month, { fresh = false } = {}) {
     outcome: contract.outcome || "credit",
     exclusionRules: contract.exclusions || null,
     hostedInvoiceUrl: charges.hostedInvoiceUrl || null,
+    invoice: charges.invoice || null, // the Stripe invoice that settles this month (upcoming until Close month)
     ...result,
   };
 }

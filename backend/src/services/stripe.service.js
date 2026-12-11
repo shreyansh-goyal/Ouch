@@ -212,6 +212,9 @@ async function chargesForMonth(stripeCustomerId, range, { fresh = false } = {}) 
         source,
         invoiceId: invoice.id && !invoice.id.startsWith("upcoming") ? invoice.id : null,
         hostedInvoiceUrl: invoice.hosted_invoice_url || null,
+        invoice: invoice.id && !invoice.id.startsWith("upcoming")
+          ? { number: invoice.number, status: invoice.status, totalCents: invoice.total, paidCents: invoice.amount_paid }
+          : { status: "upcoming", totalCents: invoice.total },
       };
     }
     chargesCache.set(cacheKey, { at: Date.now(), value });
@@ -230,4 +233,16 @@ async function findStripeCustomers(ref) {
   }
 }
 
-module.exports = { resolveCustomer, findInvoice, createCreditNote, createCreditItem, findStripeCustomers, listBilling, chargesForMonth };
+const clearChargesCache = () => chargesCache.clear();
+
+module.exports = {
+  getStripe,
+  resolveCustomer,
+  findInvoice,
+  createCreditNote,
+  createCreditItem,
+  findStripeCustomers,
+  listBilling,
+  chargesForMonth,
+  clearChargesCache,
+};
