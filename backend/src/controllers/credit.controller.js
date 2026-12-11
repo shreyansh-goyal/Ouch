@@ -22,7 +22,7 @@ async function ownedContract(req) {
 // GET /api/credits?month=2026-12 -> every contract for that month
 exports.listForMonth = async (req, res) => {
   const month = requireMonth(req.query.month);
-  const contracts = await Contract.find({ merchantId: req.merchantId }).populate("customerId", "name email ref stripeCustomerId kind racks");
+  const contracts = await Contract.find({ merchantId: req.merchantId, plan: { $ne: "standard" } }).populate("customerId", "name email ref stripeCustomerId kind racks");
   const out = [];
   for (const c of contracts) {
     out.push({ contractId: c._id, customer: c.customerId, plan: c.plan || "custom", ...(await creditFor(c, month)) });

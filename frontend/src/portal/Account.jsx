@@ -34,7 +34,7 @@ export default function Account() {
     );
   }
 
-  const { customer, usage, sla, upcoming, invoices = [], server } = me;
+  const { customer, usage, uptime, upcoming, invoices = [], server } = me;
   const tier1 = usage.tiers[0];
   const scale = Math.max(usage.gb * 1.25, (tier1.upTo || 1000) * 1.5);
   const wantRacks = racks ?? customer.racks;
@@ -125,27 +125,23 @@ export default function Account() {
         </div>
 
         <div className="card">
-          <h3>Uptime &amp; SLA</h3>
-          {sla ? (
+          <h3>Uptime this month</h3>
+          {uptime ? (
             <>
               <div className="row between" style={{ alignItems: "baseline" }}>
-                <span className={`big-num ${sla.uptimePercent < sla.promisedUptime ? "bad" : ""}`}>{sla.uptimePercent}%</span>
-                <span className="muted">promised {sla.promisedUptime}%</span>
+                <span className={`big-num ${uptime.percent < uptime.target ? "bad" : ""}`}>{uptime.percent}%</span>
+                <span className="muted">target {uptime.target}%</span>
               </div>
-              <p className="muted" style={{ marginTop: 0 }}>{sla.downtimeMinutes} min of downtime this month.</p>
-              {sla.tiers.map((t) => (
-                <div className="tierline" key={t.maxUptime}>
-                  <span>Below {t.maxUptime}%</span>
-                  <b className={sla.discountPercent === t.discountPercent && sla.creditCents > 0 ? "ok" : "muted"}>{t.discountPercent}% off rack fees</b>
+              <p className="muted" style={{ marginTop: 0 }}>{uptime.downtimeMinutes} min of downtime across {uptime.incidents.length} incident{uptime.incidents.length === 1 ? "" : "s"}.</p>
+              {uptime.incidents.slice(-5).reverse().map((i) => (
+                <div className="tierline" key={i.startedAt}>
+                  <span>{new Date(i.startedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                  <b className={i.ongoing ? "bad" : "muted"}>{i.ongoing ? "ongoing" : `${i.minutes} min`}</b>
                 </div>
               ))}
-              <div className={sla.creditCents > 0 ? "warnbox" : ""} style={{ marginTop: ".8rem" }}>
-                {sla.creditCents > 0
-                  ? <>You're owed <b>{usd(sla.creditCents)}</b> this month. {sla.approvals.length ? `Approved: ${sla.approvals.map((a) => `${usd(a.amountCents)} (${a.state})`).join(", ")}.` : "Nimbus finance will confirm it; it then comes off your next invoice."}</>
-                  : <span className="muted">No credit owed: we kept our promise this month.</span>}
-              </div>
+              <p className="muted" style={{ marginBottom: 0, fontSize: ".85rem" }}>Need service credits for downtime? Talk to our sales team about an enterprise SLA.</p>
             </>
-          ) : <p className="muted">Your SLA appears once your first payment is confirmed.</p>}
+          ) : <p className="muted">Not available yet.</p>}
         </div>
       </div>
 

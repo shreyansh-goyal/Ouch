@@ -66,7 +66,6 @@ export default function Order() {
         <div className="tierline"><span>Today: racks from now to {nextFirst.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ({daysLeft} of {daysInMonth} days)</span><b>{usd(today)}</b></div>
         <div className="tierline"><span>Every 1st of the month: {racks} rack{racks > 1 ? "s" : ""}, in advance</span><b>{usd(monthly)}</b></div>
         <div className="tierline"><span>Plus last month's bandwidth: first {plans.bandwidth.tiers[0].upTo.toLocaleString()} GB @ {plans.bandwidth.tiers[0].centsPerGb}¢, then {plans.bandwidth.tiers[1].centsPerGb}¢</span><b>metered</b></div>
-        <div className="tierline"><span>Minus any SLA credit (uptime below {plans.sla.promisedUptime}%)</span><b className="ok">automatic</b></div>
 
         {error && <p className="error">{error}</p>}
         <button className="big" style={{ width: "100%", marginTop: "1.3rem" }} onClick={pay} disabled={busy}>

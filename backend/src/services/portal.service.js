@@ -53,18 +53,6 @@ async function newRef() {
   }
 }
 
-// The standard SLA contract, saved once the first payment goes through
-async function ensureStandardContract(customer) {
-  if (await Contract.exists({ customerId: customer._id })) return;
-  const sla = plans.standardSla;
-  await Contract.create({
-    merchantId: customer.merchantId, customerId: customer._id, customerReference: customer.ref, billingEmail: customer.email,
-    plan: "standard", feeCents: customer.racks * plans.rack.unitAmountCents, currency: plans.currency, outcome: "credit",
-    billingTiming: "advance", promisedUptime: sla.promisedUptime, ruleType: sla.ruleType, chargesBasis: sla.chargesBasis,
-    tiers: sla.tiers, capPercent: sla.capPercent, sourceText: sla.text,
-  });
-}
-
 // POST /api/portal/checkout: a Checkout session for N racks + metered bandwidth, billed on the 1st of each month
 async function startCheckout(userId, racks, origin) {
   const stripe = stripeSvc.getStripe();
@@ -133,12 +121,11 @@ async function completeCheckout(sessionId) {
   customer.stripeSubscriptionId = sub?.id || customer.stripeSubscriptionId;
   if (rackItem) customer.racks = rackItem.quantity;
   await customer.save();
-  await ensureStandardContract(customer);
   stripeSvc.clearChargesCache();
   return { state: "complete", customer };
 }
 
-// POST /api/portal/racks: change how many racks (prorated by Stripe); the SLA fee follows
+// POST /api/portal/racks: change how many racks (prorated by Stripe)
 async function changeRacks(customer, racks) {
   if (!customer?.stripeSubscriptionId || customer.status !== "active") throw new ApiError(409, "Buy racks first");
   const stripe = stripeSvc.getStripe();
@@ -149,7 +136,6 @@ async function changeRacks(customer, racks) {
   await stripe.subscriptions.update(sub.id, { items: [{ id: item.id, quantity: racks }], proration_behavior: "create_prorations" });
   customer.racks = racks;
   await customer.save();
-  await Contract.updateOne({ customerId: customer._id, plan: "standard" }, { feeCents: racks * plans.rack.unitAmountCents });
   stripeSvc.clearChargesCache();
 }
 

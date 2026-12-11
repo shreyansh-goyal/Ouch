@@ -90,4 +90,13 @@ async function creditFor(contract, month) {
   };
 }
 
-module.exports = { computeCredit, creditFor, approvalsFor };
+// Uptime only, for customers without an SLA (portal clients): same downtime rules, no credit
+async function uptimeFor(customerId, month, target) {
+  const range = monthRange(month);
+  const incidents = await incidentsFor(customerId, range);
+  const contract = { ruleType: "tiered_percent", promisedUptime: target, tiers: [], chargesBasis: "base", feeCents: 0, exclusions: {} };
+  const charges = { baseCents: 0, usageCents: 0, usageQuantity: null, source: "none" };
+  return calculate({ contract, incidents, range, now: new Date(), charges, timeScale: demo.timeScale });
+}
+
+module.exports = { computeCredit, creditFor, approvalsFor, uptimeFor };

@@ -1,10 +1,10 @@
 // The client portal: sign up, buy racks, and see servers, live bandwidth, the upcoming bill, SLA and invoices.
 const bcrypt = require("bcryptjs");
-const { PortalUser, Customer, Contract, Incident, Usage } = require("../models");
+const { PortalUser, Customer, Incident, Usage } = require("../models");
 const { signPortalToken } = require("../middleware/auth");
 const portal = require("../services/portal.service");
 const stripeSvc = require("../services/stripe.service");
-const { creditFor } = require("../services/sla.service");
+const { uptimeFor } = require("../services/sla.service");
 const plans = require("../config/plans");
 const ApiError = require("../utils/ApiError");
 
@@ -32,7 +32,7 @@ exports.plans = async (req, res) => {
     rack: { name: plans.rack.name, unitAmountCents: plans.rack.unitAmountCents },
     bandwidth: { tiers: plans.bandwidth.tiers },
     maxRacks: plans.maxRacks,
-    sla: { promisedUptime: plans.standardSla.promisedUptime, tiers: plans.standardSla.tiers, capPercent: plans.standardSla.capPercent, text: plans.standardSla.text },
+    uptimeTarget: plans.uptimeTarget,
   });
 };
 
@@ -88,8 +88,8 @@ exports.me = async (req, res) => {
   if (customer.status !== "active") return res.json(out);
 
   const month = thisMonth();
-  const [contract, usage, openIncident] = await Promise.all([
-    Contract.findOne({ customerId: customer._id }).populate("customerId", "name ref stripeCustomerId"),
+  const [uptime, usage, openIncident] = await Promise.all([
+    uptimeFor(customer._id, month, plans.uptimeTarget),
     Usage.findOne({ customerId: customer._id, month }).lean(),
     Incident.findOne({ customerId: customer._id, open: true }).lean(),
   ]);
@@ -98,16 +98,10 @@ exports.me = async (req, res) => {
   out.server = { down: Boolean(openIncident), since: openIncident?.startedAt || null };
   out.usage = { gb, lastAt: usage?.lastAt || null, tiers: tierBreakdown(gb), cents: tierBreakdown(gb).reduce((s, t) => s + t.cents, 0) };
 
-  if (contract) {
-    const c = await creditFor(contract, month);
-    out.sla = {
-      promisedUptime: c.promisedUptime, uptimePercent: c.uptimePercent, downtimeMinutes: c.downtimeMinutes,
-      creditCents: c.amountCents, discountPercent: c.discountPercent, status: c.status, ongoing: c.ongoingIncident,
-      tiers: contract.tiers, capPercent: contract.capPercent,
-      incidents: c.incidents.map((i) => ({ startedAt: i.startedAt, endedAt: i.endedAt, minutes: i.chargeableMinutes, ongoing: i.ongoing })),
-      approvals: c.approvals.map((a) => ({ amountCents: a.amountCents, approvedAt: a.approvedAt, state: a.stripe?.paidAt ? "paid" : a.stripe?.appliedAt ? "on invoice" : "on next invoice" })),
-    };
-  }
+  out.uptime = {
+    target: plans.uptimeTarget, percent: uptime.uptimePercent, downtimeMinutes: uptime.downtimeMinutes,
+    incidents: uptime.incidents.map((i) => ({ startedAt: i.startedAt, endedAt: i.endedAt, minutes: i.chargeableMinutes, ongoing: i.ongoing })),
+  };
 
   try {
     const stripe = stripeSvc.getStripe();

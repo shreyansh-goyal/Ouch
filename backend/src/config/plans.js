@@ -16,20 +16,7 @@ module.exports = {
     ],
   },
   maxRacks: 20,
-  // The standard SLA every portal customer gets: a credit on the rack fee only, never on bandwidth
-  standardSla: {
-    promisedUptime: 97,
-    ruleType: "tiered_percent",
-    chargesBasis: "base",
-    tiers: [
-      { maxUptime: 97, inclusive: false, discountPercent: 5 },
-      { maxUptime: 95, inclusive: false, discountPercent: 10 },
-    ],
-    capPercent: 10,
-    text:
-      "Nimbus Standard SLA. Nimbus commits to 97% availability of the client's racks in each calendar month. " +
-      "If availability falls below 97%, the client receives a credit of 5% of that month's rack fees; below 95%, 10%. " +
-      "Credits apply to rack fees only (bandwidth charges are excluded), are capped at 10% of the rack fees, " +
-      "and are deducted from the next invoice.",
-  },
+  // Portal customers get an uptime target we report against, but no service credits.
+  // Credits are for enterprise clients with a signed SLA (added through the Contract agent).
+  uptimeTarget: 97,
 };

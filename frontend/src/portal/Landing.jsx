@@ -23,7 +23,7 @@ export default function Landing() {
       <section className="hero">
         <span className="badge pending">Tier III facility · Pune, India</span>
         <h1 style={{ marginTop: "1rem" }}>Dedicated server racks, <span>billed by the gigabyte</span>.</h1>
-        <p>Rent racks by the month and pay only for the bandwidth you use. If we miss our uptime promise, the credit lands on your next invoice automatically.</p>
+        <p>Rent racks by the month and pay only for the bandwidth you use. We monitor every rack around the clock and show you your uptime live.</p>
         <div className="row" style={{ justifyContent: "center" }}>
           <button className="big" onClick={start}>Get your racks</button>
           <a href="#pricing" className="muted">See pricing ↓</a>
@@ -34,7 +34,7 @@ export default function Landing() {
         <div className="features">
           <div className="feature"><b>Racks, not VMs</b><span className="muted">Your own dedicated hardware, cabled and powered, from {usd(plans.rack.unitAmountCents)} a rack per month.</span></div>
           <div className="feature"><b>Metered bandwidth</b><span className="muted">{t1.centsPerGb}¢ per GB for the first {t1.upTo.toLocaleString()} GB each month, then {t2.centsPerGb}¢. Billed after the month, on what you actually used.</span></div>
-          <div className="feature"><b>{plans.sla.promisedUptime}% uptime, or money back</b><span className="muted">Credits are calculated from our monitoring and applied to your next invoice. No claim forms.</span></div>
+          <div className="feature"><b>{plans.uptimeTarget}% uptime target</b><span className="muted">Live status and a monthly uptime report from our monitoring, right in your account.</span></div>
         </div>
 
         <div id="pricing" className="two" style={{ alignItems: "start", marginTop: "2.5rem" }}>
@@ -67,12 +67,8 @@ export default function Landing() {
               <div className="tierline"><span>Every GB after that</span><b>{t2.centsPerGb}¢ / GB</b></div>
             </div>
             <div className="price-card">
-              <h3>Standard SLA</h3>
-              <p className="muted">{plans.sla.text}</p>
-              {plans.sla.tiers.map((t) => (
-                <div className="tierline" key={t.maxUptime}><span>Uptime below {t.maxUptime}%</span><b>{t.discountPercent}% off rack fees</b></div>
-              ))}
-              <p className="muted" style={{ marginBottom: 0 }}>Enterprise clients can sign a custom SLA with our sales team.</p>
+              <h3>Need a guaranteed SLA?</h3>
+              <p className="muted">Self-serve racks come with our {plans.uptimeTarget}% uptime target and live monitoring. Enterprise clients can sign a custom SLA with service credits through our sales team.</p>
             </div>
           </div>
         </div>
