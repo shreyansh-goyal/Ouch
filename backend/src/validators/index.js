@@ -87,10 +87,8 @@ const contract = z
 const contractReview = z.object({ rules: z.object({}).passthrough() });
 
 // Judge control: a finished outage of a fixed length
-const presetOutage = z.object({
-  customerId: z.string().regex(/^[a-f0-9]{24}$/, "customerId must be an id"),
-  minutes: z.number().positive().max(24 * 60),
-});
+// Control room quick outage
+const outage = z.object({ ref: z.string().min(1).max(40), minutes: z.number().positive().max(24 * 60) });
 
 // Client portal
 const portalRegister = z.object({
@@ -118,4 +116,4 @@ const stripeCheck = z.object({
   feeCents: z.number().int().positive().optional(),
 });
 
-module.exports = { register, login, customer, event, sync, contract, contractText, contractReview, stripeCheck, presetOutage, portalRegister, rackCount, usage };
+module.exports = { register, login, customer, event, sync, contract, contractText, contractReview, stripeCheck, portalRegister, rackCount, usage, outage };

@@ -10,5 +10,6 @@ router.post("/sync", validate(schemas.sync), ctrl.sync);
 // The servers to simulate (every customer with a reference) and their bandwidth reports
 router.get("/servers", ctrl.servers);
 router.post("/usage", validate(schemas.usage), ctrl.usage);
+router.post("/outage", validate(schemas.outage), ctrl.outage);
 
 module.exports = router;

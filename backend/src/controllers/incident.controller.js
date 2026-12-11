@@ -28,23 +28,3 @@ exports.list = async (req, res) => {
     })),
   });
 };
-
-// POST /api/incidents/preset { customerId, minutes }  (judge control)
-// Creates a finished outage of exactly that length, ending a minute ago, so nobody waits for it.
-// Preset outages are counted as is (no demo speed-up).
-exports.preset = async (req, res) => {
-  const ApiError = require("../utils/ApiError");
-  const { customerId, minutes } = req.body;
-  const customer = await Customer.findOne({ _id: customerId, merchantId: req.merchantId });
-  if (!customer) throw new ApiError(404, "Customer not found");
-  if (await Incident.exists({ customerId: customer._id, open: true })) {
-    throw new ApiError(409, `${customer.name}'s server is down right now. Wait until it is back up.`);
-  }
-  const endedAt = new Date(Date.now() - 60 * 1000);
-  const startedAt = new Date(endedAt.getTime() - minutes * 60 * 1000);
-  const incident = await Incident.create({
-    merchantId: req.merchantId, customerId: customer._id, startedAt, endedAt, open: false,
-    source: "preset", note: `Preset ${minutes}-minute outage`,
-  });
-  res.status(201).json(incident);
-};

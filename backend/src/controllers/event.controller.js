@@ -30,16 +30,23 @@ exports.servers = async (req, res) => {
   const { Customer, Incident, Usage } = require("../models");
   const month = new Date().toISOString().slice(0, 7);
   const customers = await Customer.find({ ref: { $nin: [null, ""] }, status: { $ne: "pending_payment" } }).sort({ kind: 1, name: 1 }).lean();
-  const [open, usage] = await Promise.all([
-    Incident.find({ open: true }, "customerId").lean(),
+  const { uptimeFor } = require("../services/sla.service");
+  const { demo } = require("../config/env");
+  const [open, usage, uptime] = await Promise.all([
+    Incident.find({ open: true }, "customerId startedAt").lean(),
     Usage.find({ month, customerId: { $in: customers.map((c) => c._id) } }).lean(),
+    Promise.all(customers.map((c) => uptimeFor(c._id, month, 100))),
   ]);
-  const down = new Set(open.map((i) => String(i.customerId)));
+  const openBy = new Map(open.map((i) => [String(i.customerId), i.startedAt]));
   const gb = new Map(usage.map((u) => [String(u.customerId), u.gb]));
   res.json(
-    customers.map((c) => ({
+    customers.map((c, n) => ({
       ref: c.ref, name: c.name, kind: c.kind || "contract", racks: c.racks || 1,
-      down: down.has(String(c._id)), monthGb: gb.get(String(c._id)) || 0, billed: Boolean(c.stripeCustomerId),
+      down: openBy.has(String(c._id)), downSince: openBy.get(String(c._id)) || null,
+      monthGb: gb.get(String(c._id)) || 0, billed: Boolean(c.stripeCustomerId),
+      // This month's downtime as Ouch counts it (live outages run at the demo time scale), before any contract exclusions
+      downtimeMinutes: uptime[n].downtimeMinutes, uptimePercent: uptime[n].uptimePercent,
+      incidents: uptime[n].incidents.length, timeScale: demo.timeScale,
     }))
   );
 };
@@ -90,4 +97,24 @@ exports.usage = async (req, res) => {
     }
   }
   res.json({ results });
+};
+
+// POST /api/events/outage { ref, minutes } -> a finished outage of exactly that length, ending a minute ago
+// (the control room's quick outage buttons, so a long outage doesn't take real hours)
+exports.outage = async (req, res) => {
+  const { Customer, Incident } = require("../models");
+  const ApiError = require("../utils/ApiError");
+  const { ref, minutes } = req.body;
+  const customer = await Customer.findOne({ ref, status: { $ne: "pending_payment" } });
+  if (!customer) throw new ApiError(404, `Unknown server ${ref}`);
+  if (await Incident.exists({ customerId: customer._id, open: true })) {
+    throw new ApiError(409, `${customer.name} is down right now. Bring it back up first.`);
+  }
+  const endedAt = new Date(Date.now() - 60 * 1000);
+  const startedAt = new Date(endedAt.getTime() - minutes * 60 * 1000);
+  const incident = await Incident.create({
+    merchantId: customer.merchantId, customerId: customer._id, startedAt, endedAt, open: false,
+    source: "preset", note: `${minutes}-minute outage from the control room`,
+  });
+  res.status(201).json({ ok: true, incidentId: incident._id, minutes });
 };

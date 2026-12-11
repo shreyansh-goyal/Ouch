@@ -11,33 +11,12 @@ export function StatusBadge({ credit }) {
   return <span className="badge">Nothing owed</span>;
 }
 
-const PRESETS = [
-  { minutes: 45, label: "45-min outage" },
-  { minutes: 150, label: "2.5-hour outage" },
-  { minutes: 3, label: "3-min blip" },
-];
-
-// Live state of every customer's server (from monitoring events), with preset outage buttons for demos
+// Live state of every customer's server, as reported by the datacenter's monitoring (read-only:
+// Ouch measures downtime, it never causes it; outages are triggered in the datacenter control room)
 function Servers() {
   const [data, setData] = useState(null);
-  const [busy, setBusy] = useState("");
-  const [msg, setMsg] = useState("");
   const load = () => api("GET", "/incidents").then(setData).catch(() => {});
   useEffect(() => poll(load, 2000), []);
-
-  async function preset(s, p) {
-    setBusy(`${s.customerId}-${p.minutes}`);
-    setMsg("");
-    try {
-      await api("POST", "/incidents/preset", { customerId: s.customerId, minutes: p.minutes });
-      setMsg(`${s.name}: ${p.label} recorded`);
-      load();
-    } catch (e) {
-      setMsg(e.message);
-    } finally {
-      setBusy("");
-    }
-  }
 
   if (!data) return null;
   return (
@@ -57,17 +36,9 @@ function Servers() {
               <span className={`badge ${s.kind === "portal" ? "portal" : "contract"}`}>{s.kind === "portal" ? "Portal" : "Enterprise"}</span>{" "}
               {s.ref} · {s.racks} rack{s.racks > 1 ? "s" : ""} · {Math.round(s.monthGb).toLocaleString()} GB this month
             </div>
-            <div className="presets">
-              {PRESETS.map((p) => (
-                <button key={p.minutes} className="small" disabled={s.down || !!busy} onClick={() => preset(s, p)}>
-                  {busy === `${s.customerId}-${p.minutes}` ? "…" : p.label}
-                </button>
-              ))}
-            </div>
           </div>
         ))}
       </div>
-      {msg && <p className="muted">{msg}</p>}
       {data.incidents.length > 0 && (
         <details>
           <summary className="muted">Latest incidents</summary>

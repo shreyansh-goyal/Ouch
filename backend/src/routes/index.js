@@ -13,11 +13,6 @@ router.use("/portal", require("./portal.routes"));
 router.use(requireAuth);
 router.use("/customers", require("./customer.routes"));
 router.get("/incidents", require("../controllers/incident.controller").list);
-router.post(
-  "/incidents/preset",
-  require("../middleware/validate").validate(require("../validators").presetOutage),
-  require("../controllers/incident.controller").preset
-);
 const demoCtl = require("../controllers/demo.controller");
 router.get("/demo/reset", demoCtl.status);
 router.post("/demo/reset", demoCtl.reset);
