@@ -9,7 +9,8 @@ const OpenAI = OpenAIModule.default || OpenAIModule;
 
 // Configurable in .env. Pick a reasoning-capable model; effort: low | medium | high
 const MODEL = process.env.OPENAI_MODEL;
-const REASONING_EFFORT = process.env.OPENAI_REASONING_EFFORT || "high";
+// medium: about 9 s a contract with the same findings as high (about 67 s); low misses clauses
+const REASONING_EFFORT = process.env.OPENAI_REASONING_EFFORT || "medium";
 
 // LangSmith tracing: on when LANGSMITH_TRACING=true and LANGSMITH_API_KEY are set.
 // Each analysis becomes a trace with the prompt, the model's answer, timing and tokens.

@@ -65,15 +65,18 @@ async function buildCards(rules, stripe) {
   }
   if (stripe?.ok && stripe.customer) client = clients.find((c) => c.id === stripe.customer.id) || null;
 
-  // 1. Missing reference: pick the Stripe customer
-  if (!rules.customerReference) {
+  // 1. Missing or unknown reference: pick the Stripe customer
+  const refUnknown = Boolean(rules.customerReference) && !stripe?.customer && !clients.some((c) => c.ref === rules.customerReference);
+  if (!rules.customerReference || refUnknown) {
     const guess = bestMatch(rules, clients);
     client = guess;
     cards.push({
       id: "customerReference",
-      kind: "missing",
+      kind: refUnknown ? "mismatch" : "missing",
       field: "customerReference",
-      question: "No client reference found in the contract. Which Stripe customer is this?",
+      question: refUnknown
+        ? `The contract says reference ${rules.customerReference}, but no Stripe customer has it. Which Stripe customer is this?`
+        : "No client reference found in the contract. Which Stripe customer is this?",
       clause: rules.customerName ? `Client: ${rules.customerName}` : null,
       options: clients.map((c) => ({
         value: c.ref,

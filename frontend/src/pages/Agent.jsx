@@ -99,6 +99,12 @@ export default function Agent() {
     const nextAnswers = { ...answers, [card.id]: value };
     setAnswers(nextAnswers);
     let next = form;
+    // "Use the agent's reading", "Keep as a note" and "I checked it" confirm the rules as they are:
+    // only answers that carry a real value change the rule set
+    if (["agent", "note", "checked"].includes(value)) {
+      setForm(next);
+      return;
+    }
     if (card.field === "customerReference") next = { ...form, customerReference: value };
     if (card.field === "chargesBasis") next = { ...form, chargesBasis: value };
     if (card.field === "monthlyFee") next = { ...form, fee: value };
@@ -130,14 +136,14 @@ export default function Agent() {
     (form.ruleType === "tiered_percent"
       ? form.tiers.length > 0 && form.tiers.every((t) => t.maxUptime !== "" && t.discountPercent !== "")
       : form.ruleType === "per_hour" && form.perHour.percent !== "");
-  const canSave = form && open.length === 0 && stripe?.ok && form.customerReference && Number(form.fee) > 0 && ruleOk && form.chargesBasis !== "unclear";
+  const canSave = form && open.length === 0 && stripe?.ok && form.customerReference && Number(form.fee) > 0 && ruleOk && ["base", "base_and_usage"].includes(form.chargesBasis);
   const blocker = !form
     ? ""
     : open.length
       ? `Answer ${open.length} question${open.length > 1 ? "s" : ""} first.`
       : !stripe?.ok
         ? "The client has to be found in Stripe first."
-        : form.chargesBasis === "unclear"
+        : !["base", "base_and_usage"].includes(form.chargesBasis)
           ? "Choose which charges count."
           : !ruleOk
             ? "Fill in the credit rule."
