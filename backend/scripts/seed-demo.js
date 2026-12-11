@@ -9,7 +9,8 @@
 //     customers), and older customers that still carry an ouch_ref have it renamed to
 //     ouch_ref_retired so references stay unique
 // MongoDB:
-//   - DELETES all customers, contracts, incidents, credits and events (logins are kept)
+//   - DELETES all customers, contracts, incidents, credits, events and usage totals (admin and portal logins are
+//     kept; portal logins lose their old customer and can buy racks again)
 //   - creates the three customers for one Ouch login, plus Kestrel's seeded maintenance incident
 //
 // Usage: npm run seed -- [--email you@example.com] [--with-contracts]
@@ -21,7 +22,7 @@ const mongoose = require("mongoose");
 const Stripe = require("stripe");
 const fs = require("node:fs");
 const path = require("node:path");
-const { Merchant, Customer, Contract, Incident, Credit, Event, StripeEvent } = require("../src/models");
+const { Merchant, Customer, Contract, Incident, Credit, Event, StripeEvent, PortalUser, Usage } = require("../src/models");
 
 const SEED = "v2";
 const CLOCK_PREFIX = "ouch-demo ";
@@ -234,6 +235,8 @@ async function main() {
     credits: (await Credit.deleteMany({})).deletedCount,
     events: (await Event.deleteMany({})).deletedCount,
     stripeEvents: (await StripeEvent.deleteMany({})).deletedCount,
+    usage: (await Usage.deleteMany({})).deletedCount,
+    portalLinks: (await PortalUser.updateMany({ customerId: { $ne: null } }, { customerId: null })).modifiedCount,
   };
   console.log("MongoDB wiped:", wiped);
   const ids = {};
@@ -242,6 +245,8 @@ async function main() {
       merchantId: merchant._id, name: c.name, email: c.email, ref: c.ref, stripeCustomerId: made[c.ref].customer.id,
     });
     ids[c.ref] = doc._id;
+    // The month's bandwidth reported so far (live screens; Stripe has the same total on its meter)
+    await Usage.create({ customerId: doc._id, month: monthStart.toISOString().slice(0, 7), gb: c.gb, lastAt: clockTo });
   }
   await Incident.create({
     merchantId: merchant._id, customerId: ids["KS-003"], startedAt: maint.start, endedAt: maint.end, open: false,

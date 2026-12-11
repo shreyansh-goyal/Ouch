@@ -7,5 +7,8 @@ const ctrl = require("../controllers/event.controller");
 router.use(ctrl.requireSimulatorKey);
 router.post("/", validate(schemas.event), ctrl.receive);
 router.post("/sync", validate(schemas.sync), ctrl.sync);
+// The servers to simulate (every customer with a reference) and their bandwidth reports
+router.get("/servers", ctrl.servers);
+router.post("/usage", validate(schemas.usage), ctrl.usage);
 
 module.exports = router;

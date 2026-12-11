@@ -92,6 +92,20 @@ const presetOutage = z.object({
   minutes: z.number().positive().max(24 * 60),
 });
 
+// Client portal
+const portalRegister = z.object({
+  name: z.string().trim().min(1).max(100),
+  company: z.string().trim().min(1).max(120),
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(8, "must be at least 8 characters").max(200),
+});
+const rackCount = z.object({ racks: z.number().int().min(1).max(require("../config/plans").maxRacks) });
+
+// Simulator: bandwidth used since the last report, per server
+const usage = z.object({
+  reports: z.array(z.object({ ref, gb: z.number().int().positive().max(1_000_000) })).max(500),
+});
+
 // Text sent to the contract agent
 const contractText = z.object({
   text: z.string().trim().min(20, "paste the contract text").max(50000, "contract is too long (max 50,000 characters)"),
@@ -104,4 +118,4 @@ const stripeCheck = z.object({
   feeCents: z.number().int().positive().optional(),
 });
 
-module.exports = { register, login, customer, event, sync, contract, contractText, contractReview, stripeCheck, presetOutage };
+module.exports = { register, login, customer, event, sync, contract, contractText, contractReview, stripeCheck, presetOutage, portalRegister, rackCount, usage };

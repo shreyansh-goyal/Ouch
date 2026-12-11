@@ -6,6 +6,8 @@ const { authLimiter } = require("../middleware/rateLimit");
 router.use("/auth", authLimiter, require("./auth.routes"));
 // Simulator events (protected by the simulator key, not a login)
 router.use("/events", require("./event.routes"));
+// Client portal (portal logins only)
+router.use("/portal", require("./portal.routes"));
 
 // Everything below needs a valid token and is scoped to that merchant
 router.use(requireAuth);

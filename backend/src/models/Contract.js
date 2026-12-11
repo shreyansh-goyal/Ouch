@@ -31,6 +31,7 @@ const schema = new Schema(
     sourceText: String, // original contract text, when created through the contract agent
     customerReference: String, // reference written in the contract, e.g. "NW-001"
     billingEmail: String,
+    plan: { type: String, enum: ["custom", "standard"], default: "custom" }, // standard = the portal SLA
     notes: [String], // clauses Ouch can't run, kept for people (answered question cards)
   },
   { timestamps: true }

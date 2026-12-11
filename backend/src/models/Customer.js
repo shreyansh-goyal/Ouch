@@ -10,6 +10,13 @@ const schema = new Schema(
     email: String,
     ref: { type: String, trim: true }, // e.g. "NW-001"
     stripeCustomerId: String, // filled in the first time the customer is matched in Stripe
+    // contract = an enterprise client with its own signed SLA (contract agent);
+    // portal = signed up and bought racks in the self-serve portal (standard SLA)
+    kind: { type: String, enum: ["contract", "portal"], default: "contract" },
+    racks: { type: Number, default: 1 },
+    status: { type: String, enum: ["pending_payment", "active"], default: "active" },
+    stripeSubscriptionId: String,
+    portalUserId: { type: Schema.Types.ObjectId, ref: "PortalUser", default: null },
   },
   { timestamps: true }
 );
