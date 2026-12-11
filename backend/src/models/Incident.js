@@ -8,6 +8,10 @@ const schema = new Schema(
     startedAt: { type: Date, required: true },
     endedAt: { type: Date, default: null },
     open: { type: Boolean, default: true },
+    // monitor = from live DOWN/UP events (demo time scale applies);
+    // preset / seed = a finished incident of exact length (counted as is)
+    source: { type: String, enum: ["monitor", "preset", "seed"], default: "monitor" },
+    note: String, // e.g. why a seeded incident exists
   },
   { timestamps: true }
 );

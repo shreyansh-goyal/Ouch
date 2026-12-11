@@ -28,7 +28,9 @@ async function getDowntime(customerId, range, now = new Date()) {
       endedAt: i.endedAt,
       ongoing: !i.endedAt,
       realMinutes: round(realMinutes, 2),
-      countedMinutes: round(realMinutes * demo.timeScale, 2),
+      source: i.source || "monitor",
+      // Only live monitor incidents are sped up for the demo; preset and seeded ones have exact lengths
+      countedMinutes: round(realMinutes * ((i.source || "monitor") === "monitor" ? demo.timeScale : 1), 2),
     };
   });
 

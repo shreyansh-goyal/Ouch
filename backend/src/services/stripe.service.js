@@ -117,7 +117,11 @@ async function listBilling(stripeCustomerId, currency) {
   const stripe = getStripe();
   const cur = (currency || "usd").toLowerCase();
   const live = ["active", "trialing", "past_due"];
-  const subAmount = (s) => s.items.data.reduce((sum, it) => sum + (it.price?.unit_amount || 0) * (it.quantity || 1), 0);
+  // The fixed monthly fee: licensed items only (metered usage such as bandwidth has no fixed amount)
+  const subAmount = (s) =>
+    s.items.data
+      .filter((it) => it.price?.recurring?.usage_type !== "metered")
+      .reduce((sum, it) => sum + (it.price?.unit_amount || 0) * (it.quantity || 1), 0);
   try {
     const subs = (await stripe.subscriptions.list({ customer: stripeCustomerId, status: "all", limit: 20 })).data;
     const invoices = (await stripe.invoices.list({ customer: stripeCustomerId, limit: 20 })).data;
