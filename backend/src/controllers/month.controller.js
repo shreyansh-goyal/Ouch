@@ -43,6 +43,7 @@ async function runClose(job, merchantId, customers) {
     // 3. Read the new invoices (the webhook does this too; this covers a late or missing webhook)
     job.step = "Reading the invoices";
     stripeSvc.clearChargesCache();
+    stripeSvc.forgetCustomerNow(); // the clocks moved: usage is now stamped in the new month
     job.invoices = [];
     for (const cust of customers) {
       const { data } = await stripe.invoices.list({ customer: cust.stripeCustomerId, limit: 3 });

@@ -87,10 +87,11 @@ exports.me = async (req, res) => {
   out.customer = { ref: customer.ref, racks: customer.racks, status: customer.status, name: customer.name };
   if (customer.status !== "active") return res.json(out);
 
-  const month = thisMonth();
+  const month = thisMonth(); // downtime follows the real calendar
+  const billMonth = (await stripeSvc.customerNow(customer.stripeCustomerId).catch(() => new Date())).toISOString().slice(0, 7);
   const [uptime, usage, openIncident] = await Promise.all([
     uptimeFor(customer._id, month, plans.uptimeTarget),
-    Usage.findOne({ customerId: customer._id, month }).lean(),
+    Usage.findOne({ customerId: customer._id, month: billMonth }).lean(), // bandwidth follows the billing month
     Incident.findOne({ customerId: customer._id, open: true }).lean(),
   ]);
   const gb = usage?.gb || 0;

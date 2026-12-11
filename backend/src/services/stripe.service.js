@@ -254,7 +254,23 @@ async function findStripeCustomers(ref) {
 
 const clearChargesCache = () => chargesCache.clear();
 
+// A customer's "now" in Stripe: its test clock's time if it has one, else the real time.
+// Usage must be stamped at this time, or Stripe rejects it (future) or bills it to a closed period (past).
+const clockCache = new Map();
+async function customerNow(stripeCustomerId) {
+  if (!stripeCustomerId) return new Date();
+  const hit = clockCache.get(stripeCustomerId);
+  if (hit && Date.now() - hit.at < 15000) return hit.now;
+  const sc = await getStripe().customers.retrieve(stripeCustomerId, { expand: ["test_clock"] });
+  const now = sc.test_clock?.frozen_time ? new Date(sc.test_clock.frozen_time * 1000) : new Date();
+  clockCache.set(stripeCustomerId, { at: Date.now(), now });
+  return now;
+}
+const forgetCustomerNow = (id) => (id ? clockCache.delete(id) : clockCache.clear());
+
 module.exports = {
+  customerNow,
+  forgetCustomerNow,
   getStripe,
   resolveCustomer,
   findInvoice,
