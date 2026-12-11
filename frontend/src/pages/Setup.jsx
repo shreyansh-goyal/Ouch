@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, money } from "../api.js";
+import { api } from "../api.js";
 
 export default function Setup() {
   const [customers, setCustomers] = useState([]);
@@ -25,56 +25,47 @@ export default function Setup() {
   }
 
   const fmtTier = (t) => `${t.inclusive === false ? "<" : "≤"} ${t.maxUptime}% → ${t.discountPercent}%`;
+  const rule = (k) =>
+    k.ruleType === "per_hour"
+      ? `${k.perHour?.percent}% per full hour${k.perHour?.maxPercent != null ? `, max ${k.perHour.maxPercent}%` : ""}`
+      : k.tiers.map(fmtTier).join(" · ");
+  const contractFor = (c) => contracts.find((k) => String(k.customerId?._id || k.customerId) === String(c._id));
 
   return (
     <>
-      <h2>Setup</h2>
+      <div className="page-head">
+        <div>
+          <h2>Customers</h2>
+          <p className="muted">Enterprise clients come in through the <Link to="/agent">Contract agent</Link> with their own SLA; portal clients sign up and buy racks themselves and get the standard SLA.</p>
+        </div>
+      </div>
       {error && <p className="error">{error}</p>}
 
-      <div className="card">
-        <h3>Customers</h3>
-        <p className="muted">
-          Customers are added automatically when you save their contract with the <Link to="/agent">Contract agent</Link>, after they're found in Stripe.
-          The reference links everything: the simulator's switch, the contract, and the Stripe customer (metadata <code>ouch_ref</code>).
-        </p>
-        {customers.length === 0 ? <p className="muted">No customers yet.</p> : (
-        <table>
-          <thead><tr><th>Name</th><th>Reference</th><th>Email</th><th>Stripe</th></tr></thead>
-          <tbody>
-            {customers.map((c) => (
-              <tr key={c._id}>
-                <td>{c.name}</td>
-                <td>{c.ref || <span className="muted">none</span>}</td>
-                <td className="muted">{c.email}</td>
-                <td className="muted">{c.stripeCustomerId || "not linked"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        )}
-      </div>
-
-      <div className="card">
-        <h3>Contracts</h3>
-        <p className="muted">Add contracts with the <Link to="/agent">Contract agent</Link>. One contract per customer.</p>
-        {contracts.length === 0 ? <p className="muted">No contracts yet.</p> : (
+      <div className="card table-wrap">
+        {customers.length === 0 ? <p className="muted" style={{ padding: "1rem" }}>No customers yet.</p> : (
           <table>
-            <thead><tr><th>Customer</th><th>Fee</th><th>Promise</th><th>Tiers</th><th>Given as</th><th></th></tr></thead>
+            <thead><tr><th>Customer</th><th>Type</th><th>Racks</th><th>SLA</th><th>Credit rule</th><th>Applies to</th><th>Stripe</th><th></th></tr></thead>
             <tbody>
-              {contracts.map((k) => (
-                <tr key={k._id}>
-                  <td>{k.customerId?.name} <span className="muted">{k.customerId?.ref}</span></td>
-                  <td>{money(k.feeCents, k.currency)}/mo</td>
-                  <td>{k.promisedUptime}%</td>
-                  <td className="muted">{k.tiers.map(fmtTier).join(" · ")}</td>
-                  <td>{k.outcome}</td>
-                  <td><button className="link" onClick={() => removeContract(k)}>Delete</button></td>
-                </tr>
-              ))}
+              {customers.map((c) => {
+                const k = contractFor(c);
+                return (
+                  <tr key={c._id}>
+                    <td><b>{c.name}</b><br /><span className="muted">{c.ref} · {c.email}</span></td>
+                    <td><span className={`badge ${c.kind === "portal" ? "portal" : "contract"}`}>{c.kind === "portal" ? "Portal" : "Enterprise"}</span>{c.status === "pending_payment" && <span className="badge warn" style={{ marginLeft: 6 }}>awaiting payment</span>}</td>
+                    <td>{c.racks || 1}</td>
+                    <td>{k ? <>{k.plan === "standard" ? "Standard" : "Custom"}{k.promisedUptime != null && <span className="muted"> · {k.promisedUptime}%</span>}</> : <span className="muted">no contract</span>}</td>
+                    <td className="muted">{k ? rule(k) : "—"}{k?.capPercent != null && ` · cap ${k.capPercent}%`}</td>
+                    <td className="muted">{k ? (k.chargesBasis === "base_and_usage" ? "base + bandwidth" : "base fee") : "—"}</td>
+                    <td className="muted">{c.stripeCustomerId || "not linked"}</td>
+                    <td>{k && <button className="link" onClick={() => removeContract(k)}>Delete contract</button>}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
       </div>
+      <p className="muted">The reference links everything: the control room's switches and meters, the contract, and the Stripe customer (metadata <code>ouch_ref</code>).</p>
     </>
   );
 }

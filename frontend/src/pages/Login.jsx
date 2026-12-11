@@ -30,8 +30,9 @@ export default function Login() {
   return (
     <div className="auth">
       <form className="card" onSubmit={submit}>
-        <h1>Ouch</h1>
-        <p className="muted">{mode === "login" ? "Log in to see downtime and credits." : "Create your account."}</p>
+        <div className="logo">O</div>
+        <h2 style={{ margin: 0 }}>Ouch</h2>
+        <p className="muted" style={{ marginTop: 0 }}>{mode === "login" ? "Nimbus staff console: downtime, SLA credits and invoices." : "Create your staff account."}</p>
         {mode === "register" && (
           <label>Company name<input value={form.name} onChange={set("name")} required /></label>
         )}

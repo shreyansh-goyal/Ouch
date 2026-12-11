@@ -43,15 +43,19 @@ function Servers() {
   return (
     <div className="card">
       <div className="row between">
-        <h3>Servers</h3>
+        <h3>Servers <span className="muted" style={{ fontWeight: 400, fontSize: ".85rem" }}>live from the datacenter's monitoring and meters</span></h3>
         {data.timeScale !== 1 && <span className="muted">Live outages from monitoring run at demo speed: 1 real minute counts as {data.timeScale} minutes</span>}
       </div>
       <div className="servers">
         {data.servers.filter((s) => s.ref).map((s) => (
           <div key={s.customerId} className={`server ${s.down ? "down" : "up"}`}>
             <div>
-              <span className="dot" /> <b>{s.name}</b> <span className="muted">{s.ref}</span>
-              <span className="state">{s.down ? "DOWN" : "Up"}</span>
+              <span className="dot" /> <b>{s.name}</b>
+              <span className="state">{s.down ? "DOWN" : "UP"}</span>
+            </div>
+            <div className="gb">
+              <span className={`badge ${s.kind === "portal" ? "portal" : "contract"}`}>{s.kind === "portal" ? "Portal" : "Enterprise"}</span>{" "}
+              {s.ref} · {s.racks} rack{s.racks > 1 ? "s" : ""} · {Math.round(s.monthGb).toLocaleString()} GB this month
             </div>
             <div className="presets">
               {PRESETS.map((p) => (
@@ -196,10 +200,16 @@ export default function Dashboard() {
 
   return (
     <>
+      <div className="page-head">
+        <div>
+          <h2>Overview</h2>
+          <p className="muted">Every client's uptime, bandwidth and SLA credit this month, and the invoices they land on.</p>
+        </div>
+      </div>
       <Servers />
 
       <div className="row between">
-        <h2>Downtime &amp; credits</h2>
+        <h3 style={{ margin: 0 }}>SLA credits</h3>
         <ResetDemo />
         <label className="inline">Month <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
       </div>
@@ -226,7 +236,7 @@ export default function Dashboard() {
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.contractId}>
-                      <td>{r.customer?.name} <span className="muted">{r.customer?.ref}</span></td>
+                      <td><b>{r.customer?.name}</b> <span className={`badge ${r.customer?.kind === "portal" ? "portal" : "contract"}`}>{r.plan === "standard" ? "Standard SLA" : "Custom SLA"}</span><br /><span className="muted">{r.customer?.ref}</span></td>
                       <td>{r.promisedUptime != null ? `${r.promisedUptime}%` : r.ruleType === "per_hour" ? "per hour" : "—"}</td>
                       <td className={r.slaBreached ? "bad" : ""}>{r.uptimePercent}%</td>
                       <td>{r.downtimeMinutes} min</td>
