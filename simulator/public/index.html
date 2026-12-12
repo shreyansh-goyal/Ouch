@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nimbus Datacenter · Control room</title>
+  <style>
+    :root {
+      --bg: #0b1020; --panel: #121a2e; --panel2: #18223b; --line: #243154; --text: #e6ebf5; --muted: #8b97b5;
+      --up: #34d399; --down: #f87171; --accent: #60a5fa; --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: radial-gradient(1200px 600px at 10% -10%, #1b2a55 0%, var(--bg) 55%); color: var(--text); min-height: 100vh; }
+    header { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--line); background: rgba(11,16,32,.6); backdrop-filter: blur(6px); position: sticky; top: 0; z-index: 2; }
+    .logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #60a5fa, #a78bfa); display: grid; place-items: center; font-weight: 800; color: #0b1020; }
+    h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
+    .sub { color: var(--muted); font-size: 12.5px; }
+    .spacer { flex: 1; }
+    .pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--up); box-shadow: 0 0 10px var(--up); }
+    .dot.bad { background: var(--down); box-shadow: 0 0 10px var(--down); }
+    main { display: grid; grid-template-columns: 1fr 340px; gap: 22px; padding: 24px 28px; max-width: 1400px; margin: 0 auto; }
+    @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+    .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+    .stat b { display: block; font-size: 22px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .stat span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+    .card { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; position: relative; overflow: hidden; transition: border-color .2s; }
+    .card.down { border-color: rgba(248,113,113,.55); box-shadow: 0 0 0 1px rgba(248,113,113,.25), 0 10px 30px -12px rgba(248,113,113,.45); }
+    .card .top { display: flex; align-items: flex-start; gap: 10px; }
+    .card h3 { margin: 0; font-size: 15px; }
+    .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; white-space: nowrap; }
+    .tag.portal { color: #a78bfa; border-color: rgba(167,139,250,.4); }
+    .tag.contract { color: var(--accent); border-color: rgba(96,165,250,.4); }
+    .racks { display: flex; gap: 4px; margin: 12px 0 14px; }
+    .rack { width: 22px; height: 34px; border-radius: 4px; background: #0d1427; border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: space-evenly; padding: 3px; }
+    .rack i { height: 3px; border-radius: 2px; background: var(--up); opacity: .85; animation: blink 1.6s infinite; }
+    .rack i:nth-child(2) { animation-delay: .4s; } .rack i:nth-child(3) { animation-delay: .8s; }
+    .card.down .rack i { background: var(--down); animation: none; opacity: .5; }
+    @keyframes blink { 50% { opacity: .25; } }
+    .switch { margin-left: auto; position: relative; width: 92px; height: 34px; border-radius: 999px; border: 1px solid var(--line); background: #0d1427; cursor: pointer; display: flex; align-items: center; padding: 0 12px; font-weight: 700; font-size: 12px; letter-spacing: .6px; color: var(--up); justify-content: flex-end; user-select: none; }
+    .switch::before { content: ""; position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--up); box-shadow: 0 0 12px var(--up); transition: transform .2s, background .2s; }
+    .switch.down { color: var(--down); justify-content: flex-start; }
+    .switch.down::before { transform: translateX(56px); background: var(--down); box-shadow: 0 0 12px var(--down); }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .label { color: var(--muted); font-size: 12px; }
+    input[type=range] { width: 100%; accent-color: var(--accent); }
+    .flow { height: 6px; border-radius: 4px; background: #0d1427; overflow: hidden; margin: 8px 0 10px; }
+    .flow > div { height: 100%; width: 40%; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: flow 1.2s linear infinite; }
+    .card.down .flow > div, .flow.idle > div { display: none; }
+    @keyframes flow { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    .nums { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+    .nums b { font-size: 18px; }
+    .presets { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .presets button { background: #0d1427; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; font-size: 12px; cursor: pointer; }
+    .presets button:hover { color: var(--text); border-color: var(--accent); }
+    .err { color: var(--down); font-size: 12px; margin-top: 6px; }
+    .downbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 2px 0 12px; padding: 10px 12px; border-radius: 12px; background: #0d1427; border: 1px solid var(--line); }
+    .downbar span { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+    .downbar b { font-size: 15px; font-variant-numeric: tabular-nums; }
+    .card.down .downbar { border-color: rgba(248,113,113,.45); }
+    .outage-now { color: var(--down); font-weight: 700; font-size: 13px; margin: -4px 0 10px; display: none; }
+    .card.down .outage-now { display: block; }
+    .speed { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; }
+    .speed .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .speed .seg button { background: #0d1427; color: var(--muted); border: 0; border-right: 1px solid var(--line); padding: 7px 13px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .speed .seg button:last-child { border-right: 0; }
+    .speed .seg button.on { background: var(--warn); color: #0b1020; }
+    .speed .seg button:hover:not(.on) { color: var(--text); }
+    .speed .hint { color: var(--muted); font-size: 12.5px; }
+    .speed b.title { font-size: 13px; }
+    .section-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; margin-top: 12px; }
+    .presets.outages button:hover { border-color: var(--down); color: #fca5a5; }
+    aside { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; align-self: start; position: sticky; top: 86px; max-height: calc(100vh - 110px); overflow: auto; }
+    aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 10px; }
+    .log { list-style: none; margin: 0; padding: 0; }
+    .log li { padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+    .log li time { color: var(--muted); font-size: 11px; display: block; }
+    .log li.bad { color: #fca5a5; }
+    .empty { color: var(--muted); padding: 40px; text-align: center; border: 1px dashed var(--line); border-radius: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">N</div>
+    <div>
+      <h1>Nimbus Datacenter · Control room</h1>
+      <div class="sub">Pune facility · monitoring and bandwidth metering, reported to Ouch and billed through Stripe</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill"><span id="ouchDot" class="dot"></span><span id="ouchText">Connecting to Ouch…</span></span>
+  </header>
+
+  <main>
+    <section>
+      <div class="stats">
+        <div class="stat"><span>Servers up</span><b id="sUp">–</b></div>
+        <div class="stat"><span>Downtime this month</span><b id="sDown">–</b></div>
+        <div class="stat"><span>Live traffic</span><b id="sRate">–</b></div>
+        <div class="stat"><span>Metered this month</span><b id="sMonth">–</b></div>
+      </div>
+      <div class="speed">
+        <b class="title">⏱ Outage speed</b>
+        <div class="seg" id="speedSeg">
+          <button data-s="1">Real time</button><button data-s="10">10×</button><button data-s="60">60×</button><button data-s="360">360×</button><button data-s="1440">1 day/min</button>
+        </div>
+        <span class="hint" id="speedHint"></span>
+      </div>
+      <div id="grid" class="grid"></div>
+    </section>
+    <aside>
+      <h2>Activity</h2>
+      <ul id="log" class="log"></ul>
+    </aside>
+  </main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(n).toLocaleString();
+let state = null;
+let dragging = null; // ref whose slider is being moved, so polling doesn't fight the user
+
+async function load() {
+  try {
+    state = await (await fetch("/api/state")).json();
+    render();
+  } catch {
+    $("ouchText").textContent = "Simulator not reachable";
+  }
+}
+
+async function update(ref, body) {
+  await fetch(`/api/servers/${encodeURIComponent(ref)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  load();
+}
+
+function ago(d) {
+  const s = Math.round((Date.now() - new Date(d)) / 1000);
+  return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : new Date(d).toLocaleTimeString();
+}
+
+function card(s) {
+  const el = document.createElement("div");
+  el.className = `card ${s.down ? "down" : ""}`;
+  el.dataset.ref = s.ref;
+  el.innerHTML = `
+    <div class="top">
+      <div>
+        <h3></h3>
+        <div class="label"><span class="ref"></span> <span class="tag ${s.kind}">${s.kind === "portal" ? "Portal" : "Enterprise contract"}</span></div>
+      </div>
+      <div class="switch ${s.down ? "down" : ""}" title="Click to take the server ${s.down ? "up" : "down"}">${s.down ? "DOWN" : "UP"}</div>
+    </div>
+    <div class="outage-now">● Outage in progress: <span class="elapsed"></span></div>
+    <div class="downbar">
+      <div><span>Uptime</span><b class="up-pct"></b></div>
+      <div><span>Downtime</span><b class="down-min"></b></div>
+      <div><span>Incidents</span><b class="inc"></b></div>
+    </div>
+    <div class="racks">${Array.from({ length: Math.min(s.racks, 12) }, () => "<div class='rack'><i></i><i></i><i></i></div>").join("")}</div>
+    <div class="row"><span class="label">Bandwidth</span><span class="label" style="margin-left:auto"><b class="rate"></b> GB/min</span></div>
+    <input type="range" min="0" max="${state.maxRate}" step="10" />
+    <div class="flow ${s.rate > 0 ? "" : "idle"}"><div></div></div>
+    <div class="nums">
+      <div><span class="label">This month (metered)</span><br /><b class="month"></b> GB</div>
+      <div style="text-align:right"><span class="label">Sent this session</span><br /><b class="sent"></b> GB</div>
+    </div>
+    <div class="presets traffic">
+      <button data-rate="0">Idle</button><button data-rate="50">Light</button><button data-rate="250">Busy</button><button data-rate="1000">Spike</button>
+    </div>
+    <div class="section-label">Simulate a past outage (recorded instantly)</div>
+    <div class="presets outages">
+      <button data-min="3">3-min blip</button><button data-min="45">45 min</button><button data-min="150">2.5 hours</button>
+    </div>
+    <div class="err"></div>`;
+  el.querySelector("h3").textContent = s.name;
+  el.querySelector(".ref").textContent = s.ref;
+  el.querySelector(".switch").onclick = () => update(s.ref, { down: !el.classList.contains("down") });
+  const slider = el.querySelector("input");
+  slider.oninput = () => { dragging = s.ref; el.querySelector(".rate").textContent = slider.value; };
+  slider.onchange = () => { dragging = null; update(s.ref, { rate: Number(slider.value) }); };
+  el.querySelectorAll(".traffic button").forEach((b) => (b.onclick = () => update(s.ref, { rate: Number(b.dataset.rate) })));
+  el.querySelectorAll(".outages button").forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    const r = await fetch(`/api/servers/${encodeURIComponent(s.ref)}/outage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ minutes: Number(b.dataset.min) }) });
+    const out = await r.json().catch(() => ({}));
+    el.querySelector(".err").textContent = r.ok ? "" : out.error || "Failed";
+    b.disabled = false;
+    load();
+  }));
+  return el;
+}
+
+function render() {
+  const ok = state.ouch.ok;
+  $("ouchDot").className = `dot ${ok ? "ok" : ok === false ? "bad" : ""}`;
+  $("ouchText").textContent = ok ? `Reporting to Ouch (${state.ouchUrl})` : ok === false ? `Ouch unreachable: ${state.ouch.error}` : "Connecting to Ouch…";
+
+  const sp = state.speed;
+  document.querySelectorAll("#speedSeg button").forEach((b) => b.classList.toggle("on", Number(b.dataset.s) === sp));
+  $("speedHint").textContent = sp == null ? "Waiting for Ouch…" : sp === 1
+    ? "Live outages count minute for minute."
+    : `1 real minute of a live outage counts as ${sp >= 60 ? `${sp / 60} hour${sp > 60 ? "s" : ""}` : `${sp} minutes`} (applies to outages in progress too).`;
+
+  const list = state.servers;
+  $("sUp").textContent = list.length ? `${list.filter((s) => !s.down).length} / ${list.length}` : "–";
+  $("sDown").textContent = `${fmt(list.reduce((n, s) => n + (s.downtimeMinutes || 0), 0))} min`;
+  $("sRate").textContent = `${fmt(list.filter((s) => !s.down).reduce((n, s) => n + s.rate, 0))} GB/min`;
+  $("sMonth").textContent = `${fmt(list.reduce((n, s) => n + s.monthGb, 0))} GB`;
+
+  const grid = $("grid");
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty">No servers yet. Run the demo seed in Ouch, or buy racks in the client portal.</div>`;
+    return;
+  }
+  grid.querySelector(".empty")?.remove();
+  const refs = new Set(list.map((s) => s.ref));
+  grid.querySelectorAll(".card").forEach((c) => { if (!refs.has(c.dataset.ref)) c.remove(); });
+  for (const s of list) {
+    let el = grid.querySelector(`.card[data-ref="${CSS.escape(s.ref)}"]`);
+    const wasDown = el?.classList.contains("down");
+    if (!el || wasDown !== s.down || el.querySelectorAll(".rack").length !== Math.min(s.racks, 12)) {
+      const fresh = card(s);
+      el ? el.replaceWith(fresh) : grid.appendChild(fresh);
+      el = fresh;
+    }
+    if (dragging !== s.ref) {
+      el.querySelector("input").value = s.rate;
+      el.querySelector(".rate").textContent = s.rate;
+    }
+    el.querySelector(".flow").classList.toggle("idle", !(s.rate > 0));
+    el.querySelector(".month").textContent = fmt(s.monthGb);
+    el.querySelector(".up-pct").textContent = s.uptimePercent != null ? `${s.uptimePercent}%` : "–";
+    el.querySelector(".down-min").textContent = s.downtimeMinutes != null ? `${fmt(s.downtimeMinutes)} min` : "–";
+    el.querySelector(".inc").textContent = s.incidents ?? "–";
+    el.querySelector(".outage-now").title = s.timeScale > 1 ? `Demo speed: 1 real minute counts as ${s.timeScale} minutes` : "";
+    if (s.down) {
+      const real = Math.max(0, (Date.now() - new Date(s.downSince || s.since)) / 1000);
+      const counted = Math.floor((real * (s.timeScale || 1)) / 60);
+      el.querySelector(".elapsed").textContent = `${Math.floor(real / 60)}m ${Math.floor(real % 60)}s real` + (s.timeScale > 1 ? ` · counts as ${counted} min` : "");
+    }
+    el.querySelector(".sent").textContent = fmt(s.sentGb);
+    el.querySelector(".err").textContent = s.usage && !s.usage.ok ? `Metering: ${s.usage.error}` : s.delivery && !s.delivery.ok ? `Monitoring: ${s.delivery.error}` : "";
+  }
+
+  $("log").innerHTML = "";
+  for (const l of state.log) {
+    const li = document.createElement("li");
+    if (!l.ok) li.className = "bad";
+    li.innerHTML = `<time></time><span></span>`;
+    li.querySelector("time").textContent = `${ago(l.at)} · ${l.ref}`;
+    li.querySelector("span").textContent = l.text;
+    $("log").appendChild(li);
+  }
+  if (!state.log.length) $("log").innerHTML = `<li class="label">Flip a server or turn up its traffic.</li>`;
+}
+
+document.querySelectorAll("#speedSeg button").forEach((b) => (b.onclick = async () => {
+  const r = await fetch("/api/speed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeScale: Number(b.dataset.s) }) });
+  if (!r.ok) $("speedHint").textContent = (await r.json().catch(() => ({}))).error || "Failed";
+  load();
+}));
+
+load();
+setInterval(load, 1000);
+</script>
+</body>
+</html>

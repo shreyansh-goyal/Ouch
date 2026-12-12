@@ -1,4 +1,5 @@
-require("dotenv").config({ quiet: true });
+// backend/.env, wherever the process is started from (the host sets real variables in production)
+require("dotenv").config({ path: require("node:path").join(__dirname, "..", "..", ".env"), quiet: true });
 
 // Some networks have a local DNS that can't resolve the SRV records that
 // mongodb+srv:// needs. Set DNS_SERVERS=8.8.8.8,1.1.1.1 in .env to override.
@@ -12,8 +13,14 @@ if (missing.length) {
   process.exit(1);
 }
 
+const isProd = process.env.NODE_ENV === "production";
+
 module.exports = {
-  isProd: process.env.NODE_ENV === "production",
+  isProd,
+  // Public address of the app (Stripe Checkout returns here), e.g. https://ouch.up.railway.app
+  appUrl: (process.env.APP_URL || "http://localhost:5173").replace(/\/$/, ""),
+  // Admin sign-up: open in development, closed in production unless ALLOW_REGISTER=true
+  allowRegister: process.env.ALLOW_REGISTER ? process.env.ALLOW_REGISTER === "true" : !isProd,
   port: Number(process.env.PORT) || 5000,
   mongoUri: process.env.MONGO_URI,
   jwtSecret: process.env.JWT_SECRET,

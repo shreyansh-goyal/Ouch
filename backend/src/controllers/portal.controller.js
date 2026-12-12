@@ -7,6 +7,7 @@ const stripeSvc = require("../services/stripe.service");
 const { uptimeFor } = require("../services/sla.service");
 const plans = require("../config/plans");
 const ApiError = require("../utils/ApiError");
+const { appUrl } = require("../config/env");
 
 const publicUser = (u) => ({ id: u._id, name: u.name, company: u.company, email: u.email });
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -52,7 +53,7 @@ exports.login = async (req, res) => {
 
 // POST /api/portal/checkout { racks } -> { url } of the Stripe Checkout page
 exports.checkout = async (req, res) => {
-  const origin = /^https?:\/\/[^/]+$/.test(req.headers.origin || "") ? req.headers.origin : "http://localhost:5173";
+  const origin = /^https?:\/\/[^/]+$/.test(req.headers.origin || "") ? req.headers.origin : appUrl;
   res.json(await portal.startCheckout(req.portalUserId, req.body.racks, origin));
 };
 

@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, setToken } from "../api.js";
 
+// Staff sign-up is off in deployed builds (the backend refuses it too) unless VITE_ALLOW_REGISTER=true
+const CAN_REGISTER = import.meta.env.DEV || import.meta.env.VITE_ALLOW_REGISTER === "true";
+
 export default function Login() {
   const navigate = useNavigate();
   const [mode, setMode] = useState("login");
@@ -40,9 +43,11 @@ export default function Login() {
         <label>Password<input type="password" value={form.password} onChange={set("password")} minLength={8} required /></label>
         {error && <p className="error">{error}</p>}
         <button disabled={busy}>{mode === "login" ? "Log in" : "Register"}</button>
-        <button type="button" className="link" onClick={() => setMode(mode === "login" ? "register" : "login")}>
-          {mode === "login" ? "No account? Register" : "Have an account? Log in"}
-        </button>
+        {CAN_REGISTER && (
+          <button type="button" className="link" onClick={() => setMode(mode === "login" ? "register" : "login")}>
+            {mode === "login" ? "No account? Register" : "Have an account? Log in"}
+          </button>
+        )}
       </form>
     </div>
   );

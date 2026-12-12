@@ -1,0 +1,10 @@
+{
+  "name": "ouch",
+  "private": true,
+  "description": "Ouch: SLA credits and usage billing for Nimbus Datacenter (backend serves the built frontend)",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "npm ci --prefix backend --omit=dev && npm ci --prefix frontend --include=dev && npm run build --prefix frontend",
+    "start": "node backend/src/server.js"
+  }
+}

@@ -12,7 +12,8 @@ import Order from "./portal/Order.jsx";
 import Welcome from "./portal/Welcome.jsx";
 import Account from "./portal/Account.jsx";
 
-const CONTROL_ROOM = "http://localhost:5200";
+// Set VITE_CONTROL_ROOM_URL at build time when deployed
+const CONTROL_ROOM = import.meta.env.VITE_CONTROL_ROOM_URL || "http://localhost:5200";
 
 // Ouch admin console (Nimbus staff)
 function Shell({ children }) {
